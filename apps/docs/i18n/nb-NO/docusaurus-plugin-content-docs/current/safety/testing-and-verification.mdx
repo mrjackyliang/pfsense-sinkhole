@@ -38,7 +38,7 @@ Bruk oppdiktede testdomener fra en liste du kontrollerer, i stedet for en offent
 1. Bekreft at et navn som ikke står på listen, løses normalt.
 2. Bekreft at en global liste blokkerer testnavnet.
 3. Legg til et tillatt nettverksdomene, og bekreft at det passerer nettverkslister og globale lister.
-4. Legg til en enhetsavgjørelse, og bekreft den [dokumenterte rekkefølgen](/docs/configure/scopes#decision-order).
+4. Legg til en enhetsavgjørelse, og bekreft den [dokumenterte rekkefølgen](/docs/configure/contexts#decision-order).
 5. Fjern testdataene, og bekreft at den neste distribuerte generasjonen gjenoppretter det forventede svaret.
 
 Unngå `test.`, `invalid.`, `onion.` og `localhost.`, fordi Unbound svarer på disse innebygde sonene før Python-moduler. Tøm DNS-buffere på klientsiden mellom kontrollene når resultatet ellers kan brukes på nytt.

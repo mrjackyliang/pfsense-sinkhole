@@ -55,7 +55,7 @@ Release checks wait up to 30 seconds for the release lock and do not take the pa
 
 The `unbound/` mirror is used when pfSense keeps `/var` on a RAM disk. Package Sync restores it to the runtime tree before the Resolver needs it.
 
-The minute client-map job and the Sync-time background refresh run only while DNS blocking has an enabled network or device scope, or Bypass DNS protection needs client matching. After every Sinkhole feature is disabled, the next Sync removes the runtime client map and its optional RAM-disk mirror and doesn't launch a refresh.
+The minute client-map job and the Sync-time background refresh run only while DNS blocking has an enabled network or device context, or Bypass DNS protection needs client matching. After every Sinkhole feature is disabled, the next Sync removes the runtime client map and its optional RAM-disk mirror and doesn't launch a refresh.
 
 ## Working Data Under `/var/db` \{#working-data}
 
@@ -107,7 +107,7 @@ Lock files coordinate jobs; their existence alone doesn't prove that a live proc
 | `sinkhole.d/<generation>/domains.index` | Memory-mapped index of the configured-list and Blocked Services names that the module searches, about 18 bytes per name. |
 | `sinkhole.d/<generation>/bypass.tsv`    | Compiled provider, Tor, and VPN names, sorted by name.                                                                   |
 | `sinkhole.d/<generation>/bypass.index`  | Memory-mapped index of the Bypass List names that the module searches for Bypass DNS answers.                            |
-| `sinkhole-clients/clients.json`         | Current client address-to-scope map.                                                                                     |
+| `sinkhole-clients/clients.json`         | Current client address-to-context map.                                                                                   |
 | `sinkhole-state/loaded`                 | Generation identifier reported as loaded by the module.                                                                  |
 | `sinkhole-state/events`                 | Coalesced blocked-answer events waiting for alert processing.                                                            |
 | `sinkhole-state/events.processing`      | Event batch currently owned by the alert processor.                                                                      |

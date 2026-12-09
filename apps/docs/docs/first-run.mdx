@@ -1,7 +1,7 @@
 ---
 id: first-run
 title: Set Up Sinkhole
-description: Add a trusted list, choose global or scoped policy, enable Resolver integration, run the first update, and verify Sinkhole's active generation.
+description: Add a trusted list, choose Global, network, or device policy, enable Resolver integration, run the first update, and verify Sinkhole's active generation.
 keywords:
   - sinkhole for pfsense
   - first run
@@ -45,7 +45,7 @@ Open **Clients** when a network or device needs policy beyond the Global level:
 - Add a **Network** for one configured pfSense interface.
 - Add a **Device** with one or more IP addresses, DHCP static mappings, or MAC addresses.
 
-Then open **Blocking**, pick the network or device in the context row, and select its lists and allowed domains. A device inherits the network it is currently on, and the network inherits Global lists. [Clients and Blocking](/docs/configure/scopes) shows the decision order that determines whether a name passes or is blocked.
+Then open **Blocking**, pick the network or device in the context row, and select its lists and allowed domains. A device inherits the network it is currently on, and the network inherits Global lists. [Clients and Blocking](/docs/configure/contexts) shows the decision order that determines whether a name passes or is blocked.
 
 ## Enable and Update \{#enable-and-update}
 
@@ -70,7 +70,7 @@ If the page reports an inactive reason or a pending generation, [Status](/docs/o
 
 ## Add Alerts and Bypass Protection Carefully \{#add-alerts-and-bypass-protection-carefully}
 
-It is recommended to verify scoped DNS answers before adding an alert rule or Bypass protection. Alerts can reveal client activity, while Bypass settings can redirect or block traffic arriving on selected interfaces.
+It is recommended to verify DNS answers in each context before adding an alert rule or Bypass protection. Alerts can reveal client activity, while Bypass settings can redirect or block traffic arriving on selected interfaces.
 
 - [Alerts](/docs/configure/alerts) limits delivery by list, client, repeat window, and fixed caps.
 - [Bypass Protection](/docs/configure/bypass-protection) covers plain-DNS redirect, encrypted-DNS signals, provider lists, and tunnel protections.

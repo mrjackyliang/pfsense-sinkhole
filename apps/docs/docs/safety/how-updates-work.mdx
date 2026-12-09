@@ -38,7 +38,7 @@ When policy adds blocked names or broadens a blocked subtree, Sinkhole waits for
 
 ## Client-Map Refreshes \{#client-map-refreshes}
 
-Network subnets and device addresses are stored separately from the compiled domain data. When DNS blocking has an enabled network or device scope, or Bypass DNS protection needs client matching, Sinkhole refreshes this client map every minute without reloading Unbound.
+Network subnets and device addresses are stored separately from the compiled domain data. When DNS blocking has an enabled network or device context, or Bypass DNS protection needs client matching, Sinkhole refreshes this client map every minute without reloading Unbound.
 
 Package Sync starts the same refresh only under that condition. This covers interface, DHCP lease, neighbor, and static-mapping changes that occur outside a list update. After every Sinkhole feature is disabled, the next Sync removes the runtime client map and its optional RAM-disk mirror.
 

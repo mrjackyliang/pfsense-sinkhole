@@ -18,7 +18,7 @@ import ipStatus from './_assets_/status-4.png';
 import listsScopesStatus from './_assets_/status-1.png';
 import summaryStatus from './_assets_/status-2.png';
 
-Read saved-list, scope, alert, Bypass, IP, compile, deployment, and Resolver state from one operational view.
+Read saved-list, client, alert, Bypass, IP, compile, deployment, and Resolver state from one operational view.
 
 ## Status Panels \{#status-panels}
 
@@ -32,13 +32,13 @@ Open **Firewall → Sinkhole → Status** to see these panels:
 | Popular-List Catalogs   | Last fetch and last error for the AdGuard Home and pfBlockerNG catalog sources.                                                                             |
 | Invalid Saved Rows      | Malformed list rows that remain available for repair; shown only when such rows exist.                                                                      |
 | Clients                 | Client-map rebuild time and error, followed by separate Networks and Devices panels.                                                                        |
-| Blocked Services        | Registry fetch, last error, and services selected per scope.                                                                                                |
-| SafeSearch              | Engines per scope and each safe host's addresses, last check, and error.                                                                                    |
+| Blocked Services        | Registry fetch, last error, and services selected per context.                                                                                              |
+| SafeSearch              | Engines per context and each safe host's addresses, last check, and error.                                                                                  |
 | Alerts                  | Last run, events read or stale, notifications sent or held back, dropped events, and last error.                                                            |
 | Bypass                  | Every protection, interfaces, redirect-rule state, Bypass anchor state and counts, followed by Bypass Lists and any repair panels.                          |
 | IP and Country Blocking | Policy selections, table and rule counts, updates, errors, and anchor state, followed by a separate IP Lists panel.                                         |
 
-Disabled list and scope rows appear muted. A source with an error can still show entries and an earlier successful update because the last-good copy remains active. After a list's URL changes, the next update that downloads it discards the copy from the previous URL, so the row shows no entries until the first download from the new URL succeeds.
+Disabled list, network, and device rows appear muted. A source with an error can still show entries and an earlier successful update because the last-good copy remains active. After a list's URL changes, the next update that downloads it discards the copy from the previous URL, so the row shows no entries until the first download from the new URL succeeds.
 
 <img src={listsScopesStatus} alt="Status tab showing saved demo list updates, network subnets, and current demo device addresses" width={1024} height={929} style={{maxWidth: '100%', height: 'auto'}} />
 
@@ -78,7 +78,7 @@ The page shows a warning box when compile or deployment is pending, including th
 
 <img src={summaryStatus} alt="Status Summary panel showing compiled names against the limit, matching compiled, deployed, and loaded generations with Sinkhole active, and the Update Log of a finished manual update" width={1024} height={1204} style={{maxWidth: '100%', height: 'auto'}} />
 
-## Scope and Alert State \{#scope-and-alert-state}
+## Clients and Alert State \{#scope-and-alert-state}
 
 The Clients summary reports the client-map rebuild state. The separate **Networks** and **Devices** panels report each interface's current CIDRs and every configured identifier and current address for each device. A conflict names an address claimed by multiple devices; the first device in table order owns that address for policy. Two identifiers in the same device can reach one address without creating a conflict.
 
@@ -86,7 +86,7 @@ The **Alerts** panel describes only the most recent minute job. **Notifications 
 
 ## SafeSearch State \{#safesearch-state}
 
-The **SafeSearch** panel counts the engines chosen for Global and each network and device scope. Below the counts, each safe host in use shows its last good IPv4 and IPv6 addresses, when it was last checked, and the last lookup error. A host with no addresses keeps its engine blocked for those scopes until a lookup succeeds.
+The **SafeSearch** panel counts the engines chosen for Global and each network and device context. Below the counts, each safe host in use shows its last good IPv4 and IPv6 addresses, when it was last checked, and the last lookup error. A host with no addresses keeps its engine blocked for those contexts until a lookup succeeds.
 
 ## Bypass State \{#bypass-state}
 

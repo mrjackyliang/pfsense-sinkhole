@@ -38,7 +38,7 @@ Use domínios de teste inventados de uma lista que controla, em vez de uma lista
 1. Confirme que um nome ausente das listas é resolvido normalmente.
 2. Confirme que uma lista global bloqueia seu nome de teste.
 3. Adicione um domínio permitido de rede e confirme que ele ignora as listas de rede e globais.
-4. Adicione uma decisão de dispositivo e confirme a [ordem documentada](/docs/configure/scopes#decision-order).
+4. Adicione uma decisão de dispositivo e confirme a [ordem documentada](/docs/configure/contexts#decision-order).
 5. Remova os dados de teste e confirme que a próxima geração implementada restaura a resposta esperada.
 
 Evite `test.`, `invalid.`, `onion.` e `localhost.`, pois o Unbound responde a essas zonas internas antes dos módulos Python. Limpe os caches de DNS no cliente entre as verificações quando o resultado puder ser reutilizado.

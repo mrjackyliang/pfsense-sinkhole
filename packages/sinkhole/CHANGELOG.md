@@ -1,5 +1,11 @@
 # pfsense-pkg-sinkhole
 
+## 1.3.6 - 2026-12-09
+
+### UPDATED
+- Documentation replaces "scope" terminology with "context", renames the configuration guide to `/docs/configure/contexts/` across all 18 locales, and adds client redirects from `/docs/configure/scopes/`.
+- Nova 0.61.1, which points the support request form at the `SPONSOR_EXEMPT` file and refreshes GitHub workflows, ignore rules, and repository conventions.
+
 ## 1.3.5 - 2026-11-27
 
 ### UPDATED

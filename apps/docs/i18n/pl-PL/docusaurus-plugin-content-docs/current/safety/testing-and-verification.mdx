@@ -38,7 +38,7 @@ Używaj wymyślonych domen testowych z kontrolowanej listy zamiast listy publicz
 1. Sprawdź, czy nazwa nieobecna na liście jest rozwiązywana normalnie.
 2. Sprawdź, czy lista globalna blokuje nazwę testową.
 3. Dodaj dozwoloną domenę sieci i sprawdź, czy przechodzi przez listy sieciowe i globalne.
-4. Dodaj decyzję urządzenia i sprawdź [udokumentowaną kolejność](/docs/configure/scopes#decision-order).
+4. Dodaj decyzję urządzenia i sprawdź [udokumentowaną kolejność](/docs/configure/contexts#decision-order).
 5. Usuń dane testowe i sprawdź, czy następna wdrożona generacja przywraca oczekiwaną odpowiedź.
 
 Unikaj `test.`, `invalid.`, `onion.` i `localhost.`, ponieważ Unbound odpowiada na te wbudowane strefy przed modułami Python. Czyść pamięci podręczne DNS po stronie klienta pomiędzy kontrolami, gdy wynik mógłby zostać ponownie użyty.

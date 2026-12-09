@@ -26,7 +26,7 @@ const sidebars: SidebarsConfig = {
         'configure/lists',
         'configure/blocked-services',
         'configure/safesearch',
-        'configure/scopes',
+        'configure/contexts',
         'configure/alerts',
         'configure/bypass-protection',
         'configure/ip-and-country-blocking',

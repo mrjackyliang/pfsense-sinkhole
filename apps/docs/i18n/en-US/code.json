@@ -4,7 +4,7 @@
     "description": "Homepage metadata description."
   },
   "home.meta.title": {
-    "message": "Sinkhole for pfSense - Scoped DNS, IP, and Country Blocking",
+    "message": "Sinkhole for pfSense - DNS, IP, and Country Blocking",
     "description": "Homepage browser title."
   },
   "home.hero.eyebrow": {
@@ -76,12 +76,12 @@
     "description": "Result shown below the DNS decision preview."
   },
   "home.features.scopes.title": {
-    "message": "Scope Every Decision",
-    "description": "Feature title for global, network, and device scopes."
+    "message": "Set Rules per Context",
+    "description": "Feature title for global, network, and device contexts."
   },
   "home.features.scopes.description": {
     "message": "Apply lists and allowed domains globally, by interface or VLAN, and by device.",
-    "description": "Feature summary for global, network, and device scopes."
+    "description": "Feature summary for global, network, and device contexts."
   },
   "home.features.savedLists.title": {
     "message": "Keep Last-Good Copies",
@@ -176,7 +176,7 @@
     "description": "Front page link from the Blocked Services screenshot to its guide."
   },
   "home.showcase.services.alt": {
-    "message": "Sinkhole Blocked Services page showing gaming services for a device scope",
+    "message": "Sinkhole Blocked Services page showing gaming services for a device context",
     "description": "Alt text for the Blocked Services page screenshot on the front page."
   },
   "home.showcase.status.label": {

@@ -1,7 +1,7 @@
 ---
 id: testing-and-verification
 title: Testing and Verification
-description: Verify installation, Resolver ownership, scoped decisions, notifications, Bypass protection, IP blocking, updates, and safe removal on a lab firewall.
+description: Verify installation, Resolver ownership, per-context decisions, notifications, Bypass protection, IP blocking, updates, and safe removal on a lab firewall.
 keywords:
   - sinkhole for pfsense
   - testing
@@ -38,7 +38,7 @@ Use invented test domains from a list you control rather than a public list. Tes
 1. Confirm an unlisted name resolves normally.
 2. Confirm a global list blocks its test name.
 3. Add a network allowed domain and confirm it passes network and global lists.
-4. Add a device decision and confirm the [documented order](/docs/configure/scopes#decision-order).
+4. Add a device decision and confirm the [documented order](/docs/configure/contexts#decision-order).
 5. Remove the test data and confirm the next deployed generation restores the expected answer.
 
 Avoid `test.`, `invalid.`, `onion.`, and `localhost.` because Unbound answers those built-in zones before Python modules. Clear client-side DNS caches between checks when the result could otherwise be reused.

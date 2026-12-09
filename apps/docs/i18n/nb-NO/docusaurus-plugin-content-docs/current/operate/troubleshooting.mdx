@@ -43,7 +43,7 @@ En mislykket gjenoppretting ved oppstart logges under `sinkhole` i **Status → 
 ## Et domene blokkeres ikke \{#a-domain-is-not-blocked}
 
 1. Bekreft at listen er aktivert og har lagrede oppføringer uten at den siste gyldige kopien er erstattet etter en feil.
-2. Følg [avgjørelsesrekkefølgen](/docs/configure/scopes#decision-order) for klientens gjeldende enhet og nettverk.
+2. Følg [avgjørelsesrekkefølgen](/docs/configure/contexts#decision-order) for klientens gjeldende enhet og nettverk.
 3. Bekreft at **Compile Needed** og **Deployment Needed** er `No`, og sammenlign deretter de kompilerte, distribuerte og lastede generasjonene.
 4. Bekreft at klienten spør pfSense direkte eller gjennom **Bypass → Redirect**.
 

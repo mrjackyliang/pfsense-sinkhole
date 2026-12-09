@@ -38,7 +38,7 @@ Usa domini di test inventati da una lista che controlli invece di una lista pubb
 1. Verifica che un nome non elencato venga risolto normalmente.
 2. Verifica che una lista globale blocchi il proprio nome di test.
 3. Aggiungi un dominio consentito di rete e verifica che attraversi le liste di rete e globali.
-4. Aggiungi una decisione per il dispositivo e verifica l’[ordine documentato](/docs/configure/scopes#decision-order).
+4. Aggiungi una decisione per il dispositivo e verifica l’[ordine documentato](/docs/configure/contexts#decision-order).
 5. Rimuovi i dati di test e verifica che la successiva generazione distribuita ripristini la risposta prevista.
 
 Evita `test.`, `invalid.`, `onion.` e `localhost.` perché Unbound risponde a queste zone integrate prima dei moduli Python. Svuota le cache DNS lato client tra i controlli quando il risultato potrebbe altrimenti essere riutilizzato.

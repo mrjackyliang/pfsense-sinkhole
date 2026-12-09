@@ -1,6 +1,7 @@
 import { NovaIdentity } from '@cbnventures/nova/toolkit';
 
 import type { DocusaurusNovaConfig } from '@cbnventures/docusaurus-preset-nova/types/config';
+import type { Options as ClientRedirectsOptions } from '@docusaurus/plugin-client-redirects';
 
 /**
  * Identity.
@@ -8,6 +9,24 @@ import type { DocusaurusNovaConfig } from '@cbnventures/docusaurus-preset-nova/t
  * @since 0.0.0
  */
 const identity = new NovaIdentity().forDocs();
+
+/**
+ * Client Redirects Options.
+ *
+ * @since 0.0.0
+ */
+const clientRedirectsOptions: ClientRedirectsOptions = {
+  createRedirects(existingPath) {
+    if (existingPath.endsWith('/docs/configure/contexts/') === true) {
+      return existingPath.replace(
+        '/contexts/',
+        '/scopes/',
+      );
+    }
+
+    return undefined;
+  },
+};
 
 /**
  * Docusaurus Configuration.
@@ -332,7 +351,7 @@ const config: DocusaurusNovaConfig = {
         blog: {
           showReadingTime: true,
           blogTitle: 'Blog',
-          blogDescription: 'Releases and milestones from Sinkhole, scoped DNS, IP, and country blocking that runs inside pfSense.',
+          blogDescription: 'Releases and milestones from Sinkhole, per-network and per-device DNS, IP, and country blocking that runs inside pfSense.',
           postsPerPage: 10,
           blogSidebarTitle: 'Recent Posts',
           blogSidebarCount: 15,
@@ -344,7 +363,7 @@ const config: DocusaurusNovaConfig = {
             copyright: identity['copyright'],
             limit: 20,
             title: 'Sinkhole for pfSense Blog',
-            description: 'Releases and milestones from Sinkhole, scoped DNS, IP, and country blocking that runs inside pfSense.',
+            description: 'Releases and milestones from Sinkhole, per-network and per-device DNS, IP, and country blocking that runs inside pfSense.',
           },
         },
         pages: {
@@ -392,7 +411,13 @@ const config: DocusaurusNovaConfig = {
   ]],
 
   // Plugins.
-  plugins: ['./src/plugins/locale-docs-assets.ts'],
+  plugins: [
+    './src/plugins/locale-docs-assets.ts',
+    [
+      '@docusaurus/plugin-client-redirects',
+      clientRedirectsOptions,
+    ],
+  ],
 
   // Theme Config.
   themeConfig: {

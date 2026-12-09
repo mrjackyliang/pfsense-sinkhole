@@ -38,7 +38,7 @@ Verwende erfundene Testdomains aus einer von dir kontrollierten Liste statt eine
 1. Bestätige, dass ein nicht aufgeführter Name normal aufgelöst wird.
 2. Bestätige, dass eine globale Liste ihren Testnamen blockiert.
 3. Füge eine auf Netzwerkebene erlaubte Domain hinzu und bestätige, dass sie Netzwerk- und globale Listen passiert.
-4. Füge eine Geräteentscheidung hinzu und bestätige die [dokumentierte Reihenfolge](/docs/configure/scopes#decision-order).
+4. Füge eine Geräteentscheidung hinzu und bestätige die [dokumentierte Reihenfolge](/docs/configure/contexts#decision-order).
 5. Entferne die Testdaten und bestätige, dass die nächste bereitgestellte Generation die erwartete Antwort wiederherstellt.
 
 Vermeide `test.`, `invalid.`, `onion.` und `localhost.`, da Unbound diese integrierten Zonen vor Python-Modulen beantwortet. Leere die clientseitigen DNS-Caches zwischen Prüfungen, wenn das Ergebnis andernfalls wiederverwendet werden könnte.

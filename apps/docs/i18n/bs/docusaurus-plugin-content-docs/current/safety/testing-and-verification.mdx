@@ -38,7 +38,7 @@ Koristite izmišljene testne domene s liste kojom upravljate umjesto javne liste
 1. Potvrdite da se naziv koji nije na listi normalno razrješava.
 2. Potvrdite da globalna lista blokira svoj testni naziv.
 3. Dodajte dopuštenu mrežnu domenu i potvrdite da prolazi kroz mrežne i globalne liste.
-4. Dodajte odluku uređaja i potvrdite [dokumentirani redoslijed](/docs/configure/scopes#decision-order).
+4. Dodajte odluku uređaja i potvrdite [dokumentirani redoslijed](/docs/configure/contexts#decision-order).
 5. Uklonite testne podatke i potvrdite da sljedeća postavljena generacija vraća očekivani odgovor.
 
 Izbjegavajte `test.`, `invalid.`, `onion.` i `localhost.` jer Unbound na te ugrađene zone odgovara prije Python modula. Između provjera očistite DNS predmemorije na klijentu kada bi se rezultat inače mogao ponovo koristiti.

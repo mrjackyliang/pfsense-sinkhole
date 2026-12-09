@@ -44,7 +44,7 @@ The About privilege is read-only. **Check Now** and **Update** are shown and acc
 
 ## Verification Before Installation \{#verification-before-installation}
 
-Self-update accepts assets only from this project's GitHub release-download path and applies bounded download sizes and timeouts. It requires the stable package plus its `.sha256`, verifies the SHA-256 digest, then inspects package metadata before installing with `pkg add -f`.
+Self-update accepts assets only from this project's GitHub release-download path and applies bounded download sizes and timeouts. It requires the release's versioned package (`pfSense-pkg-Sinkhole-<version>.pkg`) plus its `.sha256`, verifies the SHA-256 digest, then inspects package metadata before installing with `pkg add -f`.
 
 When `/usr/local/share/pfSense-pkg-Sinkhole/release-signing.pub` contains trusted Ed25519 OpenSSH keys, the matching detached `.sig` asset becomes mandatory. Sinkhole verifies that signature in its release namespace before `pkg` is allowed to inspect the package.
 

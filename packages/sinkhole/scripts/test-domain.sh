@@ -44,7 +44,18 @@ if command -v php >/dev/null 2>&1; then
 fi
 
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-	php_test_image="${PHP_TEST_IMAGE:-php:8.3-cli-alpine}"
+	if [ -n "${PHP_TEST_IMAGE:-}" ]; then
+		php_test_image="${PHP_TEST_IMAGE}"
+	else
+		php_test_image='pfsense-sinkhole-php-test:8.3'
+
+		if ! docker image inspect "${php_test_image}" >/dev/null 2>&1; then
+			docker build --quiet --tag "${php_test_image}" - <<'EOF'
+FROM php:8.3-cli-alpine
+RUN apk add --no-cache openssh-keygen
+EOF
+		fi
+	fi
 
 	exec docker run --rm \
 		--network none \

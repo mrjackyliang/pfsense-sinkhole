@@ -27,7 +27,7 @@ Send notifications only for blocked answers whose list and client match an enabl
 
 ## Create a Rule \{#create-a-rule}
 
-Open **Firewall → Sinkhole → Alerts**. The [context row](/docs/configure/scopes#contexts) filters the table: **Global** lists the rules for **Everyone**, a network or device lists the rules that choose it, and **All** lists every rule. A rule can still choose several networks and devices at once.
+Open **Firewall → Sinkhole → Alerts**. The [context row](/docs/configure/contexts#contexts) filters the table: **Global** lists the rules for **Everyone**, a network or device lists the rules that choose it, and **All** lists every rule. A rule can still choose several networks and devices at once.
 
 Select **Add** below the alert-rule table, then complete **Add Alert Rule** on the editor page:
 
@@ -39,7 +39,7 @@ Select **Add** below the alert-rule table, then complete **Add Alert Rule** on t
 | Everyone             | Matches every client, instead of only chosen networks and devices.                                          |
 | Chosen networks      | Networks from Clients that can satisfy the rule when **Everyone** is off.                                   |
 | Chosen devices       | Devices from Clients, shown with all their identifiers, that can satisfy the rule when **Everyone** is off. |
-| Repeat after         | Minutes before the same rule, client, domain, and list can notify again.                                    |
+| Repeat after         | Minutes before the same rule, client, and domain can notify again.                                          |
 | WebGUI notice        | Adds a local Sinkhole notice to pfSense.                                                                    |
 | Remote notifications | Uses the remote services configured in pfSense.                                                             |
 | Enabled              | Lets blocked answers match this rule.                                                                       |

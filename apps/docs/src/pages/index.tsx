@@ -40,7 +40,7 @@ function Home(): Pages_Index_Home_Returns {
         <title>
           {translate({
             id: 'home.meta.title',
-            message: 'Sinkhole for pfSense - Scoped DNS, IP, and Country Blocking',
+            message: 'Sinkhole for pfSense - DNS, IP, and Country Blocking',
             description: 'Homepage browser title.',
           })}
         </title>
@@ -193,13 +193,13 @@ function Home(): Pages_Index_Home_Returns {
               icon: 'lucide:network',
               title: translate({
                 id: 'home.features.scopes.title',
-                message: 'Scope Every Decision',
-                description: 'Feature title for global, network, and device scopes.',
+                message: 'Set Rules per Context',
+                description: 'Feature title for global, network, and device contexts.',
               }),
               description: translate({
                 id: 'home.features.scopes.description',
                 message: 'Apply lists and allowed domains globally, by interface or VLAN, and by device.',
-                description: 'Feature summary for global, network, and device scopes.',
+                description: 'Feature summary for global, network, and device contexts.',
               }),
             },
             {
@@ -308,7 +308,7 @@ function Home(): Pages_Index_Home_Returns {
                     message: 'Set Up Clients and Blocking',
                     description: 'Front page link from the Clients and Blocking screenshot to its guide.',
                   }),
-                  to: '/docs/configure/scopes/',
+                  to: '/docs/configure/contexts/',
                 },
                 content: (
                   <BrowserFrame
@@ -373,7 +373,7 @@ function Home(): Pages_Index_Home_Returns {
                       src={blockedServicesOne}
                       alt={translate({
                         id: 'home.showcase.services.alt',
-                        message: 'Sinkhole Blocked Services page showing gaming services for a device scope',
+                        message: 'Sinkhole Blocked Services page showing gaming services for a device context',
                         description: 'Alt text for the Blocked Services page screenshot on the front page.',
                       })}
                       width={1024}

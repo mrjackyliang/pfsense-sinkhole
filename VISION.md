@@ -1,5 +1,20 @@
 # VISION.md
 
+<!--
+VISION.md records the durable product intent behind the repository. Describe why the project
+exists, what it should become, and the boundaries that should continue to guide it. Current
+repository mechanics, commands, and implementation rules belong in PROJECT_RULES.md.
+
+Keep the top-level sections below in this order. If important vision material does not fit any
+canonical section, add a descriptive third-level heading under "Additional Vision Notes" rather
+than creating another second-level section. Do not hard-code tool, dependency, platform, or
+release versions; point to their authoritative manifests or configuration when relevant.
+
+Follow the "Vision and Project Rules" section of conventions/nova.md: write no counts, leave
+history and shipped roadmap items to git and the changelog, and keep this guide comment under any
+section that has no content yet instead of writing filler.
+-->
+
 ## Purpose
 
 ### Origin
@@ -49,7 +64,7 @@ pfSense users run today, not a new kind of tool.
 
 - **The network never waits on the lists** — DNS answers from the last saved lists. Updates
   download in the background, and a failed download keeps the previous lists.
-- **Control at any scope** — The same controls work for the whole network, one VLAN or one
+- **Control in any context** — The same controls work for the whole network, one VLAN or one
   device, flexible enough for the strictest parental-control or workplace policy.
 - **Alerts on purpose** — An alert fires only for the list, VLAN or device an administrator
   picked, never for every block.
@@ -67,14 +82,16 @@ pfSense users run today, not a new kind of tool.
 - Block lists that apply to the whole network, a VLAN or a single device.
 - Lists saved on the firewall, so DNS keeps answering from them through restarts, reloads
   and failed downloads.
+- Blocked services and SafeSearch, chosen per network or device.
 - Alerts for chosen lists, VLANs or devices, delivered through pfSense's own notification
   system.
-- An optional DNS redirect that sends devices' DNS queries to the firewall, replacing
-  hand-made redirect rules.
+- Optional Bypass protection: a plain-DNS redirect that replaces hand-made redirect rules, plus
+  controls for DNS over TLS, encrypted-DNS providers, browser and relay signals, Tor and VPNs.
 - A search of popular block lists in the WebGUI, so administrators can add them without
   hunting for URLs.
 - IP address and country blocking, for administrators who want it.
-- The WebGUI and the docs in all 18 languages pfSense offers.
+- Release checks and a verified self-update from the WebGUI.
+- The WebGUI and the docs in every language pfSense offers.
 
 ### Explicit Non-Goals
 
@@ -95,34 +112,22 @@ pfSense users run today, not a new kind of tool.
 
 Administrators add block lists by URL or pick them from a search of popular lists.
 Sinkhole downloads each list, keeps the last good copy on the firewall, and applies lists
-by scope: global lists to every client, VLAN lists to that VLAN, and device lists to one
+by context: global lists to every client, VLAN lists to that VLAN, and device lists to one
 device. DNS answers from the saved copies, so a restart, a reload or a failed download
-never leaves the network waiting. When a query matches a list and scope the administrator
-chose to watch, pfSense sends a notification. The optional redirect keeps devices from
-going around the firewall's DNS, and IP and country blocking cover traffic that DNS
+never leaves the network waiting. When a query matches a list and context the administrator
+chose to watch, pfSense sends a notification. Blocked services and SafeSearch work at the
+same levels as lists. Bypass protection keeps devices from going around the firewall's DNS:
+the plain-DNS redirect catches ordinary DNS, and separate controls cover DNS over TLS,
+encrypted-DNS providers, Tor and VPNs. IP and country blocking cover traffic that DNS
 blocking can't reach.
-
-Decided with Jacky on 2026-11-05:
-- **DNS Resolver hook** — Sinkhole runs as an Unbound Python module, the way pfBlockerNG
-  does, and loads only local files when Unbound starts.
-- **Scopes** — The scopes form a hierarchy: global (network-wide), then VLAN, then device.
-  A VLAN gets the global lists plus its own, and a device gets its VLAN's lists plus its
-  own. Each level can also allow specific domains, so a false positive doesn't force
-  dropping a whole list.
-- **Devices** — A device is identified by IP address, DHCP static mapping or MAC address.
-- **List formats** — The standard ones: hosts files, plain domain lists and adblock-style
-  domain rules.
-- **Blocked answer** — A blocked name answers with the null address (`0.0.0.0` / `::`).
-- **Catalogs and country data** — The same sources the top blockers use, fetched at run time
-  and never bundled: AdGuard Home's list registry for DNS lists, pfBlockerNG's feed catalog
-  for IP lists, and MaxMind GeoLite2 with the administrator's own account and license key.
 
 ### User Experience
 
 1. Install Sinkhole from its release package and open its page in the pfSense WebGUI.
-2. Add lists by URL or from the popular-list search, and assign them to the whole network,
-   VLANs or devices.
-3. Choose which lists, VLANs or devices send alerts, and turn on the DNS redirect if
+2. Define the networks and devices that need their own policy, add lists by URL or from the
+   popular-list search, and choose which lists apply globally, to each network and to each
+   device.
+3. Choose which lists, VLANs or devices send alerts, and turn on Bypass protection if
    devices shouldn't get around it.
 4. From then on, DNS answers right away after every restart or reload, and the
    administrator hears only about the blocks they asked about.
@@ -132,17 +137,19 @@ device gets, and nothing happens behind their back.
 
 ### Domain Model
 
-| Concept              | Meaning                                                                      |
-|----------------------|------------------------------------------------------------------------------|
-| Block list           | A list source the administrator adds by URL or from the popular-list search. |
-| Saved list           | The last good copy of a block list, kept on the firewall and used for DNS.   |
-| Scope                | Where a list applies: global, then VLAN, then device, as a hierarchy.        |
-| Device               | One client, identified by IP address, DHCP static mapping or MAC address.    |
-| Assignment           | The link between block lists and the scopes they apply to.                   |
-| Allowed domain       | A domain a scope lets through even when a list it inherits blocks it.        |
-| Alert rule           | A list and scope whose blocks send a pfSense notification.                   |
-| DNS redirect         | The optional setting that sends devices' DNS queries to the firewall.        |
-| IP and country lists | Address-based blocking for administrators who want it.                       |
+| Concept              | Meaning                                                                                                 |
+|----------------------|---------------------------------------------------------------------------------------------------------|
+| Block list           | A list source the administrator adds by URL or from the popular-list search.                            |
+| Saved list           | The last good copy of a block list, kept on the firewall and used for DNS.                              |
+| Network              | One pfSense interface whose clients share a policy.                                                     |
+| Device               | One client, identified by any mix of IP addresses, DHCP static mappings and MAC addresses.              |
+| Context              | Where settings apply: Global, one network or one device, with each level inheriting from the one above. |
+| Assignment           | The link between block lists and the contexts they apply to.                                            |
+| Allowed domain       | A domain a context lets through even when a list it inherits blocks it.                                 |
+| Blocked service      | A whole service, such as a streaming or social site, blocked for a context.                             |
+| Alert rule           | A list and context whose blocks send a pfSense notification.                                            |
+| Bypass protection    | Optional controls, including the plain-DNS redirect, that keep devices on the firewall's DNS.           |
+| IP and country lists | Address-based blocking for administrators who want it.                                                  |
 
 ## Positioning
 
@@ -179,8 +186,6 @@ device gets, and nothing happens behind their back.
 - **DNS Resolver restarts** — pfSense rewrites and restarts its DNS Resolver when related
   settings change, so Sinkhole has to survive those restarts and pfSense upgrades without
   losing its lists.
-- **Scope** — IP and country blocking roughly doubles what the first release has to build
-  and test, and Jacky won't use it himself.
 - **Country data** — MaxMind's GeoLite2, which pfBlockerNG also uses, needs the
   administrator's own MaxMind account and license key. Sinkhole never ships one.
 - **Popular-list search** — The search reads AdGuard Home's list registry (GPL-3.0) and
@@ -192,27 +197,19 @@ device gets, and nothing happens behind their back.
 - **Per-device answers and Unbound's cache** — Unbound answers cached names before any
   module sees them. Names on a list are never cached, so one device's answer can't reach
   another.
-- **Bypass** — DNS-over-HTTPS, hardcoded resolvers and VPNs can get around DNS blocking, and
-  a redirect on the DNS port can't catch DNS-over-HTTPS.
+- **Bypass** — DNS-over-HTTPS, hardcoded resolvers and VPNs can get around DNS blocking. A
+  redirect on the DNS port can't catch DNS-over-HTTPS, so Bypass protection relies on lists of
+  known providers and signals, which can never be complete.
 - **Privacy** — Blocks and alerts reveal what people try to visit, so that data stays on the
   firewall apart from the notifications an administrator sets up.
 
 ### Open Questions
 
-- How the redirect treats DNS-over-TLS and DNS-over-HTTPS.
+<!-- Record unresolved product decisions. Remove an entry after its answer is incorporated into the appropriate canonical section. -->
 
 ### Roadmap
 
-1. Saved lists, so DNS answers right after a restart or reload, starting with global lists.
-2. Per-VLAN and per-device lists.
-3. Alerts for chosen lists, VLANs and devices.
-4. The optional DNS redirect.
-5. The popular-list search.
-6. IP and country blocking.
-7. The WebGUI and the docs in pfSense's 18 languages, once the WebGUI's wording is final.
-
-The first three are the core. If time runs short, IP and country blocking waits first,
-then the popular-list search, since administrators can still paste list URLs.
+<!-- Describe the sequence of outcomes the project should pursue without hard-coding release numbers or dates. Remove an outcome once it ships and describe it in the canonical section that now owns it. -->
 
 ### Success Criteria
 
@@ -240,12 +237,15 @@ need them.
 
 ### Key Features
 
-- **Lists for every scope** — Give the whole network, a VLAN or a single device its own
+- **Lists for every context** — Give the whole network, a VLAN or a single device its own
   block lists.
 - **No waiting after a restart** — Saved lists answer DNS right away while new ones download.
 - **Alerts you choose** — Get a pfSense notification only for the lists, networks and
   devices you pick.
-- **Built-in redirect** — Send every device's DNS to the firewall without hand-made rules.
+- **Blocked services and SafeSearch** — Block whole services or lock search engines into
+  their safe modes for a network or device.
+- **Bypass protection** — Send every device's DNS to the firewall without hand-made rules,
+  and block common ways around it.
 - **Popular-list search** — Find widely used block lists from the WebGUI.
 - **IP and country blocking** — Block by address or country when DNS blocking isn't enough.
 
@@ -265,10 +265,11 @@ need them.
 | DNS Resolver        | pfSense's Unbound-based DNS service.                                               |
 | Block list          | A list of names or addresses to block, added by URL or from the search.            |
 | Saved list          | The last good copy of a block list, kept on the firewall.                          |
-| Scope               | Where a block list applies: the whole network, a VLAN or a single device.          |
+| Context             | Where settings apply: Global, one network or one device.                           |
 | Global lists        | Block lists that apply to every client on the network.                             |
-| Alert rule          | A list and scope whose blocks send a pfSense notification.                         |
-| DNS redirect        | The optional setting that sends devices' DNS queries to the firewall.              |
+| Alert rule          | A list and context whose blocks send a pfSense notification.                       |
+| Bypass protection   | Optional controls that keep devices on DNS paths Sinkhole can inspect.             |
+| Plain-DNS redirect  | The optional Bypass setting that sends devices' DNS queries to the firewall.       |
 | Popular-list search | The WebGUI search of widely used block lists, like AdGuard Home's picker.          |
 
 ## Additional Vision Notes

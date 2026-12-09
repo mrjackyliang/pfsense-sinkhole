@@ -38,7 +38,7 @@ Utilisez des domaines de test inventés provenant d’une liste que vous contrô
 1. Vérifiez qu’un nom non répertorié se résout normalement.
 2. Vérifiez qu’une liste globale bloque son nom de test.
 3. Ajoutez un domaine autorisé au réseau et vérifiez qu’il traverse les listes du réseau et globales.
-4. Ajoutez une décision d’appareil et vérifiez l’[ordre documenté](/docs/configure/scopes#decision-order).
+4. Ajoutez une décision d’appareil et vérifiez l’[ordre documenté](/docs/configure/contexts#decision-order).
 5. Supprimez les données de test et vérifiez que la prochaine génération déployée restaure la réponse attendue.
 
 Évitez `test.`, `invalid.`, `onion.` et `localhost.`, car Unbound répond à ces zones intégrées avant les modules Python. Videz les caches DNS côté client entre les vérifications lorsque le résultat pourrait sinon être réutilisé.

@@ -14,7 +14,7 @@ tags:
   - diagnostics
 ---
 
-Trace a problem from the Status panel and system log to the specific list, scope, rule, listener, lock, or runtime state that caused it.
+Trace a problem from the Status panel and system log to the specific list, context, rule, listener, lock, or runtime state that caused it.
 
 ## Where to Look \{#where-to-look}
 
@@ -43,7 +43,7 @@ A failed boot restore is logged under `sinkhole` in **Status → System Logs →
 ## A Domain Is Not Blocked \{#a-domain-is-not-blocked}
 
 1. Confirm that the list is enabled and has saved entries without replacing its last-good copy after an error.
-2. Follow the [decision order](/docs/configure/scopes#decision-order) for the client's current device and network.
+2. Follow the [decision order](/docs/configure/contexts#decision-order) for the client's current device and network.
 3. Confirm **Compile Needed** and **Deployment Needed** are `No`, then compare compiled, deployed, and loaded generations.
 4. Confirm the client is querying pfSense directly or through **Bypass → Redirect**.
 

@@ -760,9 +760,7 @@ $cases = [
         $sshKeygen = sinkholeUpdateFindSshKeygen();
 
         if ($sshKeygen === null) {
-            fwrite(STDOUT, 'SKIP ssh-keygen is unavailable; real signature fixtures were not exercised.' . PHP_EOL);
-
-            return;
+            throw new RuntimeException('ssh-keygen is required to verify real signature fixtures.');
         }
 
         $root = sinkholeTestTemporaryDirectory();

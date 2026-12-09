@@ -38,7 +38,7 @@ Sinkhole 拒绝替换 Unbound 唯一 Python 模块插槽中的 pfBlockerNG DNSBL
 1. 确认未列出的名称可正常解析。
 2. 确认全局列表会阻止其测试名称。
 3. 添加网络允许域名，并确认它可绕过网络和全局列表。
-4. 添加设备决定，并确认符合[文档所述顺序](/docs/configure/scopes#decision-order)。
+4. 添加设备决定，并确认符合[文档所述顺序](/docs/configure/contexts#decision-order)。
 5. 删除测试数据，并确认下一个已部署代次恢复预期应答。
 
 避免使用 `test.`、`invalid.`、`onion.` 和 `localhost.`，因为 Unbound 会先于 Python 模块应答这些内置区域。如果结果可能被重复使用，请在检查之间清除客户端 DNS 缓存。
