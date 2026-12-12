@@ -351,7 +351,7 @@
         "release"
       ],
       "runsOn": "ubuntu-24.04",
-      "timeoutMinutes": 30,
+      "timeoutMinutes": 60,
       "build": [
         "./packages/sinkhole",
         "./apps/docs"

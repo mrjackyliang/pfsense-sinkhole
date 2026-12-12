@@ -1,5 +1,11 @@
 # pfsense-pkg-sinkhole
 
+## 1.3.7 - 2026-12-12
+
+### UPDATED
+- Documentation dependency `glob` to 15.0.3.
+- Nova 0.62.1 and `@cbnventures/docusaurus-preset-nova` 0.62.1, refreshing GitHub publish workflows, documentation conventions, and the 60-minute publish workflow timeout.
+
 ## 1.3.6 - 2026-12-09
 
 ### UPDATED
