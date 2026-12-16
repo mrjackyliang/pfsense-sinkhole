@@ -1,5 +1,10 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.0 - 2026-12-16
+
+### ADDED
+- Bypass has a new Address Blocking setting under Providers in the Encrypted DNS section, chosen separately for Global and each network or device, that decides how Providers blocks addresses from Encrypted DNS lists. "Block every port" blocks them on every port as before and is the default for new installs and upgrades. "Block DNS ports only" blocks them only on TCP and UDP ports 53, 443, and 853, so services that share a CDN address with a listed provider stay reachable on other ports, though websites on that address still break over HTTPS on port 443. "Block names only" blocks the provider names in DNS without blocking their addresses. Tor and VPN list addresses stay blocked on every port. Status shows Global's choice, the All overview marks contexts that don't block every port, and the docs explain each choice and how to exempt a website by name with a pfSense host alias.
+
 ## 1.3.7 - 2026-12-12
 
 ### UPDATED

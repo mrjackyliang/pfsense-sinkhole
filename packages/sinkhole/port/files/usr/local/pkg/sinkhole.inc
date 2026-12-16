@@ -1424,6 +1424,9 @@ function pfsensePackageSinkholeBypassStorage(
     $storage['discovery'] = is_string($settings['discovery'] ?? null)
         ? $settings['discovery']
         : BypassConfiguration::DISCOVERY_OFF;
+    $storage['encrypted_dns_addresses'] = BypassConfiguration::encryptedDnsAddressMode(
+        $settings['encrypted_dns_addresses'] ?? null,
+    );
 
     foreach (['exempt_sources', 'exempt_destinations'] as $field) {
         $storage[$field] = [
@@ -1529,6 +1532,9 @@ function pfsensePackageSinkholeMigrateBypassContexts(?bool &$rowsAdded = null): 
             'context' => $context,
             'enabled' => $enabled && $globalEnabled ? 'on' : '',
             'discovery' => $global['discovery'],
+            'encrypted_dns_addresses' => BypassConfiguration::encryptedDnsAddressMode(
+                $global['encrypted_dns_addresses'] ?? null,
+            ),
             'lists' => ['item' => $selectedSources],
             'exempt_sources' => ['item' => $global['stored_exempt_sources']],
             'exempt_destinations' => ['item' => $global['stored_exempt_destinations']],

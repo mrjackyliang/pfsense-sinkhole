@@ -69,6 +69,42 @@ final class BypassConfiguration
         self::DISCOVERY_NODATA,
     ];
 
+    /**
+     * Blocks Encrypted DNS list addresses on every port and protocol, as before
+     * the setting existed. Installs and upgrades with no saved mode use it.
+     *
+     * @var string
+     *
+     * @since 1.4.0
+     */
+    public const ENCRYPTED_DNS_ADDRESSES_STRICT = 'strict';
+
+    /**
+     * Blocks Encrypted DNS list addresses only on TCP and UDP 53, 443, and 853.
+     *
+     * @var string
+     *
+     * @since 1.4.0
+     */
+    public const ENCRYPTED_DNS_ADDRESSES_DNS_PORTS = 'dns_ports';
+
+    /**
+     * Loads no Encrypted DNS list address into a firewall table; names are
+     * still blocked in DNS.
+     *
+     * @var string
+     *
+     * @since 1.4.0
+     */
+    public const ENCRYPTED_DNS_ADDRESSES_NAME_ONLY = 'name_only';
+
+    /** @var list<string> @since 1.4.0 */
+    public const ENCRYPTED_DNS_ADDRESS_MODES = [
+        self::ENCRYPTED_DNS_ADDRESSES_STRICT,
+        self::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+        self::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+    ];
+
     /** @var list<string> @since 1.0.0 */
     public const BOOLEAN_FIELDS = [
         'block_tls_quic',
@@ -116,6 +152,7 @@ final class BypassConfiguration
             'disable_firefox_doh' => false,
             'disable_private_relay' => false,
             'discovery' => self::DISCOVERY_OFF,
+            'encrypted_dns_addresses' => self::ENCRYPTED_DNS_ADDRESSES_STRICT,
             'block_tor' => false,
             'block_vpn' => false,
             'block_vpn_ports' => false,
@@ -173,6 +210,10 @@ final class BypassConfiguration
                 new ValidationException('bypass_discovery_value_invalid'),
             );
         }
+
+        $result['encrypted_dns_addresses'] = self::encryptedDnsAddressMode(
+            $value['encrypted_dns_addresses'] ?? null,
+        );
 
         $listValue = $value['lists'] ?? [];
 
@@ -344,6 +385,9 @@ final class BypassConfiguration
         }
 
         $stored['discovery'] = $post['discovery'] ?? self::DISCOVERY_OFF;
+        $stored['encrypted_dns_addresses'] = self::encryptedDnsAddressMode(
+            $post['encrypted_dns_addresses'] ?? null,
+        );
         $sourceText = $post['block_exempt_sources'] ?? $post['exempt_sources'] ?? '';
         $destinationText = $post['block_exempt_destinations']
             ?? $post['exempt_destinations']
@@ -511,6 +555,9 @@ final class BypassConfiguration
             $section['discovery'] = is_string($settings['discovery'] ?? null)
                 ? $settings['discovery']
                 : self::DISCOVERY_OFF;
+            $section['encrypted_dns_addresses'] = self::encryptedDnsAddressMode(
+                $settings['encrypted_dns_addresses'] ?? null,
+            );
 
             foreach (['exempt_sources', 'exempt_destinations'] as $field) {
                 $values = is_array($settings[$field] ?? null) ? $settings[$field] : [];
@@ -628,7 +675,12 @@ final class BypassConfiguration
     {
         $fields = array_merge(
             self::BOOLEAN_FIELDS,
-            ['discovery', 'block_exempt_sources', 'block_exempt_destinations'],
+            [
+                'encrypted_dns_addresses',
+                'discovery',
+                'block_exempt_sources',
+                'block_exempt_destinations',
+            ],
         );
 
         if ($context === 'global') {
@@ -781,6 +833,46 @@ final class BypassConfiguration
         }
 
         return false;
+    }
+
+    /**
+     * Bypass Configuration - Source Addresses Used Anywhere.
+     *
+     * Like Source Used Anywhere, but an Encrypted DNS source counts only where
+     * its context loads addresses, so Name only leaves it out of the tables.
+     *
+     * @param array $configuration - Global configuration with context rows.
+     * @param string $identifier - Source identifier.
+     * @param string $kind - Source kind.
+     *
+     * @return bool
+     *
+     * @since 1.4.0
+     */
+    public static function sourceAddressesUsedAnywhere(
+        array $configuration,
+        string $identifier,
+        string $kind,
+    ): bool {
+        if ($kind !== self::KIND_ENCRYPTED_DNS) {
+            return self::sourceUsedAnywhere($configuration, $identifier, $kind);
+        }
+
+        $loadsAddresses = static fn (mixed $context): bool => is_array($context)
+            && self::encryptedDnsAddressMode($context['encrypted_dns_addresses'] ?? null)
+                !== self::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY;
+
+        if (!$loadsAddresses($configuration)) {
+            $configuration['global_enabled'] = false;
+            $configuration['enabled'] = false;
+        }
+
+        $configuration['contexts'] = array_filter(
+            is_array($configuration['contexts'] ?? null) ? $configuration['contexts'] : [],
+            $loadsAddresses,
+        );
+
+        return self::sourceUsedAnywhere($configuration, $identifier, $kind);
     }
 
     /**
@@ -1036,8 +1128,13 @@ final class BypassConfiguration
      */
     public static function firewallEnabled(array $configuration): bool
     {
+        $blocksEncryptedDnsAddresses = ($configuration['block_encrypted_dns'] ?? false) === true
+            && self::encryptedDnsAddressMode(
+                $configuration['encrypted_dns_addresses'] ?? null,
+            ) !== self::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY;
+
         return ($configuration['block_tls_quic'] ?? false) === true
-            || ($configuration['block_encrypted_dns'] ?? false) === true
+            || $blocksEncryptedDnsAddresses
             || ($configuration['block_tor'] ?? false) === true
             || ($configuration['block_vpn'] ?? false) === true
             || ($configuration['block_vpn_ports'] ?? false) === true;
@@ -1061,6 +1158,25 @@ final class BypassConfiguration
             self::KIND_VPN => ($configuration['block_vpn'] ?? false) === true,
             default => false,
         };
+    }
+
+    /**
+     * Bypass Configuration - Encrypted DNS Address Mode.
+     *
+     * Missing and unknown values use Strict, so a hand-edited or tampered value
+     * never loosens the blocks and never turns the protection off.
+     *
+     * @param mixed $value - Saved or submitted mode.
+     *
+     * @return string
+     *
+     * @since 1.4.0
+     */
+    public static function encryptedDnsAddressMode(mixed $value): string
+    {
+        return (is_string($value) && in_array($value, self::ENCRYPTED_DNS_ADDRESS_MODES, true))
+            ? $value
+            : self::ENCRYPTED_DNS_ADDRESSES_STRICT;
     }
 
     /**
@@ -1212,6 +1328,9 @@ final class BypassConfiguration
         $storage['discovery'] = is_string($settings['discovery'] ?? null)
             ? $settings['discovery']
             : self::DISCOVERY_OFF;
+        $storage['encrypted_dns_addresses'] = self::encryptedDnsAddressMode(
+            $settings['encrypted_dns_addresses'] ?? null,
+        );
         $storage['lists'] = [
             'item' => array_values(array_filter(
                 is_array($settings['selected_lists'] ?? null)

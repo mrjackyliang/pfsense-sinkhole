@@ -118,23 +118,24 @@ Lists는 **DNS**, **Bypass**, **IP** 종류 사이를 전환합니다. 위 표�
 
 ## Bypass 보호 \{#bypass-protection}
 
-| 필드                                     | 기본값   | 설명                                                                              |
-|----------------------------------------|-------|---------------------------------------------------------------------------------|
-| Apply to                               | Empty | 모든 Bypass 보호가 공유하는 클라이언트 측 도착 인터페이스입니다.                                         |
-| Redirect                               | Off   | 선택한 인터페이스의 일반 UDP 및 TCP 포트 53 트래픽을 방화벽으로 보냅니다.                                  |
-| Exempt Sources                         | Empty | 일반 DNS 리디렉션을 우회하는 IPv4 또는 IPv6 주소, CIDR 네트워크 또는 기존 호스트/네트워크 별칭을 한 줄에 하나씩 지정합니다. |
-| Exempt Destinations                    | Empty | 일반 DNS 리디렉션을 우회하는 목적지 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                        |
-| Bypass Lists                           | Empty | 이 컨텍스트가 사용하는 활성화된 Bypass Lists입니다. 소스 자체는 Lists에서 관리합니다.                        |
-| TLS and QUIC                           | Off   | 방화벽 이외의 목적지로 향하는 TCP 및 UDP 포트 853을 차단합니다.                                       |
-| Providers                              | Off   | 선택된 **Encrypted DNS** Bypass Lists의 이름과 주소를 차단합니다.                              |
-| Firefox                                | Off   | Firefox의 자동 DNS-over-HTTPS 카나리아 이름과 그 하위 도메인에 `NXDOMAIN`을 반환합니다.                |
-| Private Relay                          | Off   | Apple의 두 Private Relay 가용성 이름에 `NXDOMAIN`을 반환합니다.                               |
-| Discovery                              | Off   | DDR을 그대로 두거나, 방화벽의 DNS over TLS를 광고하거나, 레코드 없이 `NOERROR`로 응답합니다.                |
-| Tor                                    | Off   | 선택된 **Tor** Bypass Lists의 이름과 주소를 차단합니다.                                        |
-| VPN (Block listed VPN providers)       | Off   | 선택된 **VPN** Bypass Lists의 이름과 주소를 차단합니다.                                        |
-| VPN (Block standard VPN ports)         | Off   | 방화벽 이외의 목적지로 향하는 OpenVPN, WireGuard, IPsec UDP 포트 및 ESP를 차단합니다.                 |
-| Block Exemptions → Exempt Sources      | Empty | 모든 Bypass 방화벽 차단을 건너뛰는 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                       |
-| Block Exemptions → Exempt Destinations | Empty | 어떤 Bypass 방화벽 차단도 막지 않는 대상 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                   |
+| 필드                                     | 기본값              | 설명                                                                                                             |
+|----------------------------------------|------------------|----------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | 모든 Bypass 보호가 공유하는 클라이언트 측 도착 인터페이스입니다.                                                                        |
+| Redirect                               | Off              | 선택한 인터페이스의 일반 UDP 및 TCP 포트 53 트래픽을 방화벽으로 보냅니다.                                                                 |
+| Exempt Sources                         | Empty            | 일반 DNS 리디렉션을 우회하는 IPv4 또는 IPv6 주소, CIDR 네트워크 또는 기존 호스트/네트워크 별칭을 한 줄에 하나씩 지정합니다.                                |
+| Exempt Destinations                    | Empty            | 일반 DNS 리디렉션을 우회하는 목적지 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                                                       |
+| Bypass Lists                           | Empty            | 이 컨텍스트가 사용하는 활성화된 Bypass Lists입니다. 소스 자체는 Lists에서 관리합니다.                                                       |
+| TLS and QUIC                           | Off              | 방화벽 이외의 목적지로 향하는 TCP 및 UDP 포트 853을 차단합니다.                                                                      |
+| Providers                              | Off              | 선택된 **Encrypted DNS** Bypass Lists의 이름을 차단하고, **Address Blocking**에 따라 해당 주소도 차단합니다.                           |
+| Address Blocking                       | Block every port | **Providers**가 **Encrypted DNS** 목록 주소를 차단하는 방식입니다. 모든 포트에서 차단하거나, TCP 및 UDP 53, 443, 853에서만 차단하거나, 차단하지 않습니다. |
+| Firefox                                | Off              | Firefox의 자동 DNS-over-HTTPS 카나리아 이름과 그 하위 도메인에 `NXDOMAIN`을 반환합니다.                                               |
+| Private Relay                          | Off              | Apple의 두 Private Relay 가용성 이름에 `NXDOMAIN`을 반환합니다.                                                              |
+| Discovery                              | Off              | DDR을 그대로 두거나, 방화벽의 DNS over TLS를 광고하거나, 레코드 없이 `NOERROR`로 응답합니다.                                               |
+| Tor                                    | Off              | 선택된 **Tor** Bypass Lists의 이름과 주소를 차단합니다.                                                                       |
+| VPN (Block listed VPN providers)       | Off              | 선택된 **VPN** Bypass Lists의 이름과 주소를 차단합니다.                                                                       |
+| VPN (Block standard VPN ports)         | Off              | 방화벽 이외의 목적지로 향하는 OpenVPN, WireGuard, IPsec UDP 포트 및 ESP를 차단합니다.                                                |
+| Block Exemptions → Exempt Sources      | Empty            | 모든 Bypass 방화벽 차단을 건너뛰는 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                                                      |
+| Block Exemptions → Exempt Destinations | Empty            | 어떤 Bypass 방화벽 차단도 막지 않는 대상 IP 주소, CIDR 또는 별칭을 한 줄에 하나씩 지정합니다.                                                  |
 
 저장된 모든 리디렉션 예외가 유효해야 리디렉션 규칙을 사용할 수 있습니다. IPv4는 Resolver가 수신하는 경우에만 `127.0.0.1`을 대상으로 하며 그 외에는 인터페이스 주소를 사용합니다. IPv6는 항상 인터페이스 주소를 사용합니다. **Discovery → Advertise**에는 DNS Resolver의 SSL/TLS 서비스와 인증서 호스트 이름이 필요합니다.
 

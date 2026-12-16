@@ -959,6 +959,12 @@ function sinkholePageRenderFixture(string $name): array
                 'name="redirect_enabled"',
                 'name="block_exempt_sources"',
                 "hideInput('redirect_exempt_sources'",
+                'name="encrypted_dns_addresses"',
+                '<option value="strict" selected>Block every port</option>',
+                '<option value="dns_ports">Block DNS ports only</option>',
+                '<option value="name_only">Block names only</option>',
+                'a provider that also answers on other ports stays reachable there',
+                "hideInput('encrypted_dns_addresses'",
             ],
             'unexpected' => [
                 'Plain DNS Redirect is on, but',
@@ -1166,6 +1172,7 @@ function sinkholePageRenderFixture(string $name): array
         'disable_firefox_doh' => 'on',
         'disable_private_relay' => '',
         'discovery' => 'off',
+        'encrypted_dns_addresses' => 'name_only',
         'block_tor' => '',
         'block_vpn' => 'on',
         'block_vpn_ports' => '',
@@ -1203,6 +1210,7 @@ function sinkholePageRenderFixture(string $name): array
             'expected' => [
                 ($isDevice) ? 'Not set for this device; ' : 'Not set for this network; ',
                 'name="block_tls_quic"',
+                '<option value="strict" selected>',
                 'name="save_bypass"',
             ],
             'unexpected' => [
@@ -1235,6 +1243,7 @@ function sinkholePageRenderFixture(string $name): array
                 'name="bypass_lists[]"',
                 '<option value="' . $listOne . '" selected>',
                 '192.0.2.20',
+                '<option value="name_only" selected>',
                 'name="remove_context_settings"',
                 'Remove settings for this network',
                 'sinkhole-bypass.php?context=network%3A' . $networkOne,
@@ -1252,7 +1261,7 @@ function sinkholePageRenderFixture(string $name): array
     if ($name === 'bypass-all') {
         $contextConfiguration = $configuration;
         $contextConfiguration['installedpackages']['sinkhole']['bypass_contexts'] = [
-            'item' => [$bypassContextRow],
+            'item' => [array_replace($bypassContextRow, ['block_encrypted_dns' => 'on'])],
         ];
 
         return array_replace($base, [
@@ -1282,8 +1291,12 @@ function sinkholePageRenderFixture(string $name): array
                 'sinkhole-bypass.php?context=global',
                 'sinkhole-bypass.php?context=network%3A' . $networkOne,
                 'table-rowdblclickedit',
+                'Providers (Block names only)',
             ],
             'unexpected' => [
+                'Address Blocking',
+                'Providers (Name only)',
+                'Providers (Block every port)',
                 'name="save_bypass"',
                 'name="block_tls_quic"',
                 'sinkhole-bypass_edit.php?id=',
@@ -1814,6 +1827,7 @@ function sinkholePageRenderFixture(string $name): array
                 'data-started="0"',
             ],
             'unexpected' => [
+                'Address Blocking',
                 'Deployment pending:',
                 'Removal in Progress',
                 'Plain DNS Redirect is on, but',
@@ -1882,6 +1896,8 @@ function sinkholePageRenderFixture(string $name): array
                 'Bypass Lists',
                 'Discovery Zone',
                 'Present',
+                'Address Blocking',
+                'Block every port',
                 'Firewall Rules Current',
                 'Invented enabled device',
                 'IP Address: 192.0.2.10, MAC Address: 02:00:00:00:00:01',

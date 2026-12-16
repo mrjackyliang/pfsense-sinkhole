@@ -118,23 +118,24 @@ Le processeur minute envoie au maximum 20 messages par exécution et 60 messages
 
 ## Protection Bypass \{#bypass-protection}
 
-| Champ                                  | Valeur par défaut | Description                                                                                                                                 |
-|----------------------------------------|-------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| Apply to                               | Empty             | Interfaces d’arrivée côté client partagées par toutes les protections Bypass.                                                               |
-| Redirect                               | Off               | Envoie au pare-feu le trafic DNS ordinaire des ports UDP et TCP 53 sur les interfaces sélectionnées.                                        |
-| Exempt Sources                         | Empty             | Une adresse IPv4 ou IPv6, un réseau CIDR ou un alias d’hôte ou de réseau existant par ligne, qui contourne la redirection du DNS ordinaire. |
-| Exempt Destinations                    | Empty             | Une adresse IP de destination, un CIDR ou un alias par ligne qui contourne la redirection du DNS ordinaire.                                 |
-| Bypass Lists                           | Empty             | Bypass Lists activées qu’utilise ce contexte ; les sources elles-mêmes sont gérées dans Lists.                                              |
-| TLS and QUIC                           | Off               | Bloque les ports TCP et UDP 853 vers les destinations autres que le pare-feu.                                                               |
-| Providers                              | Off               | Bloque les noms et adresses des Bypass Lists **Encrypted DNS** sélectionnées.                                                               |
-| Firefox                                | Off               | Renvoie `NXDOMAIN` pour le nom canari du DNS-over-HTTPS automatique de Firefox et ses sous-domaines.                                        |
-| Private Relay                          | Off               | Renvoie `NXDOMAIN` pour les deux noms de disponibilité du Private Relay d’Apple.                                                            |
-| Discovery                              | Off               | Laisse DDR inchangé, annonce le DNS over TLS du pare-feu ou répond `NOERROR` sans enregistrement.                                           |
-| Tor                                    | Off               | Bloque les noms et adresses des Bypass Lists **Tor** sélectionnées.                                                                         |
-| VPN (Block listed VPN providers)       | Off               | Bloque les noms et adresses des Bypass Lists **VPN** sélectionnées.                                                                         |
-| VPN (Block standard VPN ports)         | Off               | Bloque les ports UDP d’OpenVPN, WireGuard et IPsec ainsi que ESP vers les destinations autres que le pare-feu.                              |
-| Block Exemptions → Exempt Sources      | Empty             | Une adresse IP, un CIDR ou un alias par ligne dont le trafic échappe à chaque blocage de pare-feu Bypass.                                   |
-| Block Exemptions → Exempt Destinations | Empty             | Une adresse IP de destination, un CIDR ou un alias par ligne qu’aucun blocage de pare-feu Bypass n’arrête.                                  |
+| Champ                                  | Valeur par défaut | Description                                                                                                                                                 |
+|----------------------------------------|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty             | Interfaces d’arrivée côté client partagées par toutes les protections Bypass.                                                                               |
+| Redirect                               | Off               | Envoie au pare-feu le trafic DNS ordinaire des ports UDP et TCP 53 sur les interfaces sélectionnées.                                                        |
+| Exempt Sources                         | Empty             | Une adresse IPv4 ou IPv6, un réseau CIDR ou un alias d’hôte ou de réseau existant par ligne, qui contourne la redirection du DNS ordinaire.                 |
+| Exempt Destinations                    | Empty             | Une adresse IP de destination, un CIDR ou un alias par ligne qui contourne la redirection du DNS ordinaire.                                                 |
+| Bypass Lists                           | Empty             | Bypass Lists activées qu’utilise ce contexte ; les sources elles-mêmes sont gérées dans Lists.                                                              |
+| TLS and QUIC                           | Off               | Bloque les ports TCP et UDP 853 vers les destinations autres que le pare-feu.                                                                               |
+| Providers                              | Off               | Bloque les noms des Bypass Lists **Encrypted DNS** sélectionnées et, selon **Address Blocking**, leurs adresses.                                            |
+| Address Blocking                       | Block every port  | Manière dont **Providers** bloque les adresses des listes **Encrypted DNS** : sur tous les ports, uniquement sur TCP et UDP 53, 443 et 853, ou pas du tout. |
+| Firefox                                | Off               | Renvoie `NXDOMAIN` pour le nom canari du DNS-over-HTTPS automatique de Firefox et ses sous-domaines.                                                        |
+| Private Relay                          | Off               | Renvoie `NXDOMAIN` pour les deux noms de disponibilité du Private Relay d’Apple.                                                                            |
+| Discovery                              | Off               | Laisse DDR inchangé, annonce le DNS over TLS du pare-feu ou répond `NOERROR` sans enregistrement.                                                           |
+| Tor                                    | Off               | Bloque les noms et adresses des Bypass Lists **Tor** sélectionnées.                                                                                         |
+| VPN (Block listed VPN providers)       | Off               | Bloque les noms et adresses des Bypass Lists **VPN** sélectionnées.                                                                                         |
+| VPN (Block standard VPN ports)         | Off               | Bloque les ports UDP d’OpenVPN, WireGuard et IPsec ainsi que ESP vers les destinations autres que le pare-feu.                                              |
+| Block Exemptions → Exempt Sources      | Empty             | Une adresse IP, un CIDR ou un alias par ligne dont le trafic échappe à chaque blocage de pare-feu Bypass.                                                   |
+| Block Exemptions → Exempt Destinations | Empty             | Une adresse IP de destination, un CIDR ou un alias par ligne qu’aucun blocage de pare-feu Bypass n’arrête.                                                  |
 
 Toutes les exemptions de redirection enregistrées doivent être valides avant l’utilisation des règles de redirection. IPv4 cible `127.0.0.1` uniquement lorsque le Resolver y écoute et utilise sinon l’adresse de l’interface ; IPv6 utilise toujours l’adresse de l’interface. **Discovery → Advertise** nécessite le service SSL/TLS du DNS Resolver et le nom d’hôte du certificat.
 

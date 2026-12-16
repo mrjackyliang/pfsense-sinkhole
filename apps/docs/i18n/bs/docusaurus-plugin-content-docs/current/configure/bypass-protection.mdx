@@ -24,7 +24,7 @@ Otvorite **Firewall → Sinkhole → Bypass** i odaberite interfejse u polju **A
 
 Podudaranje mreža i uređaja koristi trenutne podmreže tih interfejsa, baš kao obični opsezi Sinkholea. Klijent izvan odabranih podmreža ne prima Bypass DNS odgovor.
 
-<img src={bypassProtection} alt="Kartica Bypass za Global s odabranim LAN-om, isključenim preusmjeravanjem običnog DNS-a, tri odabrane demonstracijske Bypass liste, uključenim zaštitama šifriranog DNS-a i tunela, opcijom Discovery postavljenom na Answer with no records te jednim demonstracijskim izuzetim izvorom i odredištem" width={1024} height={1677} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="Kartica Bypass za Global s odabranim LAN-om, isključenim preusmjeravanjem običnog DNS-a, tri odabrane demonstracijske Bypass liste, uključenim zaštitama šifriranog DNS-a i tunela, opcijom Discovery postavljenom na Answer with no records te jednim demonstracijskim izuzetim izvorom i odredištem" width={1024} height={1806} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Postavite zaštite po mreži i uređaju \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global i svaka mreža ili uređaj sadrže:
 
 Mreža ili uređaj bez vlastitih postavki prikazuje jedan red, npr. "Nije postavljeno za ovu mrežu; primjenjuje se Globalno.", iznad praznog obrasca. Uređaj tu navodi svoju mrežu kada ta mreža ima vlastite postavke koje su uključene. Mreža ili uređaj čije su postavke isključene umjesto toga prikazuje "Isključeno; primjenjuje se Globalno.", navodeći iste šire postavke. Spremanjem obrasca postavke se kreiraju, a **Remove settings for this network** ili **Remove settings for this device** ih briše, tako da se ponovo primjenjuju šire postavke. Brisanjem mreže ili uređaja na kartici Clients brišu se i njihove postavke.
 
-**All** navodi Global i svaku mrežu i uređaj s vlastitim postavkama, zajedno sa zaštitama koje su uključene. Odaberite red da ga uredite.
+**All** navodi Global i svaku mrežu i uređaj s vlastitim postavkama, zajedno sa zaštitama koje su uključene. Kada **Address Blocking** nije **Block every port**, **Providers** prikazuje odabir, npr. "Pružaoci (Blokiraj samo DNS portove)".
+
+Odaberite red da ga uredite.
 
 Kada se Sinkhole nadogradi na 1.3.0, postojeće postavke ostaju u opsegu Global i kopiraju se u svaku mrežu i uređaj. Od tada je svaka kopija nezavisna. Kopija se uključuje samo ako je interfejs mreže, ili interfejs nekog od identifikatora uređaja, bio odabran u polju **Apply to**; svaka druga kopija sačuva se isključena, tako da se ne filtrira nijedan klijent koji ranije nije bio filtriran.
 
@@ -84,11 +86,27 @@ Pravila preusmjeravanja se učitavaju kad god je Sinkhole omogućen na kartici *
 Postavke šifriranog DNS-a su nezavisne:
 
 - **TLS and QUIC** blokira TCP i UDP port 853 prema svakom odredištu osim zaštitnog zida.
-- **Providers** blokira imena i adrese iz odabranih, uključenih Bypass lista čija je vrsta **Encrypted DNS**.
+- **Providers** blokira imena iz odabranih, uključenih Bypass lista čija je vrsta **Encrypted DNS** i, zavisno od **Address Blocking**, njihove adrese.
 - **Firefox** odgovara sa `NXDOMAIN` za `use-application-dns.net` i njegove poddomene, čime se isključuje Firefoxov automatski odabir DNS-a preko HTTPS-a.
 - **Private Relay** odgovara sa `NXDOMAIN` za `mask.icloud.com` i `mask-h2.icloud.com`, čime kompatibilnim Apple uređajima poručuje da Private Relay nije dostupan na ovoj mreži.
 
-Imena iz lista pružalaca blokiraju se u DNS-u. IPv4 adrese, IPv6 adrese i CIDR-ovi iz istih lista blokiraju se na svakom portu i protokolu u nezavisnom sidru zaštitnog zida `sinkhole/bypass`. Sinkhole uklanja adrese interfejsa zaštitnog zida te adrese pristupnika i DNS servera, uključujući one dobijene putem DHCP-a ili PPP-a, iz tih tabela prije njihovog učitavanja.
+Imena iz lista pružalaca uvijek se blokiraju u DNS-u. **Address Blocking**, odmah ispod **Providers**, bira šta se dešava s IPv4 adresama, IPv6 adresama i CIDR-ovima iz istih lista u nezavisnom sidru zaštitnog zida `sinkhole/bypass`:
+
+| Odabir                        | Blokira adrese na             | Kompromis                                                                                                                              |
+|-------------------------------|-------------------------------|----------------------------------------------------------------------------------------------------------------------------------------|
+| **Block every port** (zadano) | Svakom portu i protokolu      | Web stranice koje dijele adresu s pružaocem s liste također se prestaju učitavati.                                                     |
+| **Block DNS ports only**      | TCP i UDP `53`, `443` i `853` | Te web stranice i dalje ne rade preko HTTPS-a na `443`. Pružalac koji odgovara i na drugim portovima tamo ostaje dostupan.             |
+| **Block names only**          | Nijednom portu                | Nijedna web stranica ne prestaje raditi, ali uređaj podešen da direktno koristi adresu pružaoca, i dalje može koristiti šifrirani DNS. |
+
+Port `53` prenosi obični DNS, `443` DNS preko HTTPS-a, a `853` DNS preko TLS-a i DNS preko QUIC-a. Uz **Block names only** adrese se ne učitavaju ni u jednu tabelu zaštitnog zida.
+
+Nove instalacije i nadogradnje počinju s opcijom **Block every port**, koja blokira na isti način kao ranija izdanja. Global te svaka mreža i svaki uređaj imaju vlastiti odabir.
+
+Mnogi pružaoci dijele adrese s nepovezanim web stranicama na istoj mreži za isporuku sadržaja. Preporučuje se zadržati **Block every port** i [izuzeti web stranicu po imenu](#exempt-a-website-by-name) kada se prestane učitavati.
+
+Pređite na **Block DNS ports only** kada nešto što nije web stranica, poput aplikacije ili igre na drugom portu, prestane raditi jer dijeli adresu s pružaocem s liste. Web stranicama preko HTTPS-a na portu `443` i dalje treba izuzetak. **Block names only** zadržite za slučajeve u kojima je prihvatljivo da uređaji i dalje mogu doći do pružaoca preko njegove adrese.
+
+Sinkhole uklanja adrese interfejsa zaštitnog zida te adrese pristupnika i DNS servera, uključujući one dobijene putem DHCP-a ili PPP-a, iz tih tabela prije njihovog učitavanja.
 
 Svaka blokada zaštitnog zida na kartici Bypass odbija vezu umjesto da je odbaci, poput pfSense radnje **Reject**: TCP dobija reset, a UDP ICMP poruku o nedostupnosti. Blokirani klijent odmah dobija grešku i vraća se na resolver zaštitnog zida umjesto da čeka istek vremena.
 
@@ -123,7 +141,9 @@ Isključivanje opcije Discovery ili uklanjanje Sinkholea uklanja red zone. Isti 
 - **VPN → Block listed VPN providers** primjenjuje odabrane, uključene Bypass liste vrste **VPN**.
 - **VPN → Block standard VPN ports** blokira TCP i UDP `1194`, UDP `51820`, UDP `500` i `4500` te ESP prema svakom odredištu osim zaštitnog zida.
 
-Imena i adrese sa Tor i VPN lista koriste isto DNS ponašanje i ponašanje zaštitnog zida kao liste pružalaca šifriranog DNS-a. Ove kontrole smanjuju uobičajene alternativne putanje, ali ne prepoznaju svaki šifrirani ili prilagođeni tunel.
+Imena sa Tor i VPN lista blokiraju se u DNS-u kao i imena pružalaca šifriranog DNS-a. Njihove adrese uvijek se blokiraju na svakom portu i protokolu, bez obzira na postavku **Address Blocking**, jer Tor releji i VPN serveri ne koriste fiksne portove.
+
+Ove kontrole smanjuju uobičajene alternativne putanje, ali ne prepoznaju svaki šifrirani ili prilagođeni tunel.
 
 ## Izuzmite uređaje i servere iz blokada \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -138,12 +158,28 @@ Izuzeci pokrivaju samo blokade zaštitnog zida. Imena pružalaca, Tor i VPN iz B
 
 Ako sačuvani izuzetak od blokiranja postane nevažeći, poput aliasa koji je preimenovan ili obrisan, Sinkhole zadržava svaku blokadu bez izuzetaka, upisuje jedan unos u sistemski zapisnik i prikazuje vrijednost pod **Invalid Saved Values** dok se ne ispravi ili ukloni.
 
+## Izuzmite web stranicu po imenu \{#exempt-a-website-by-name}
+
+Pružaoci šifriranog DNS-a često dijele adrese s nepovezanim web stranicama na istoj mreži za isporuku sadržaja. Kada je **Address Blocking** na **Block every port**, web stranica na adresi s liste se više ne učitava; na **Block DNS ports only** se više ne učitava preko HTTPS-a na portu `443`.
+
+Uz **Block names only** nijedna adresa nije blokirana, pa izuzetak nije potreban. Da web stranicu propustite po imenu:
+
+1. Otvorite **Firewall → Aliases → IP** i dodajte alias vrste **Host(s)**, poput `example_site` s hostom `www.example.com`. pfSense razrješava ime i osvježava alias kada se njegove adrese promijene.
+2. Otvorite **Firewall → Sinkhole → Bypass**, dodajte ime aliasa u **Block Exemptions → Exempt Destinations** i sačuvajte. Dodajte ga u svakom kontekstu koji blokira web stranicu: Global, mreži ili uređaju.
+
+Pravilo propuštanja na kartici **Rules** interfejsa ne pomaže jer se Bypass blokade Sinkholea izvršavaju prije pravila vaših interfejsa i zaustavljaju vezu pri prvom podudaranju. Izuzeto odredište omogućava vezi da preskoči Bypass blokade i nastavi do vaših vlastitih pravila.
+
+Izuzetak pokriva svaku adresu koju vraća ime web stranice i ukida svaku Bypass blokadu zaštitnog zida za te adrese: **TLS and QUIC**, **Providers**, **Tor** i obje **VPN** blokade. Svaki pružalac šifriranog DNS-a na tim istim adresama izuzima se zajedno s njom, što je cijena pristupa web stranici.
+
+- Ko kontroliše DNS tog imena, kontroliše i koje se adrese izuzimaju, pa se preporučuje koristiti samo imena kojima vjerujete.
+- Ako je samo ime web stranice na listi **Encrypted DNS**, DNS ga i dalje blokira, pa to ime dodajte i u **Allowed Domains**. Dodajte tačno ime web stranice, poput `www.example.com`, jer unos u **Allowed Domains** dopušta i sve poddomene.
+
 ## Upravljajte Bypass listama \{#manage-bypass-lists}
 
 Izvori Bypass lista dodaju se, uređuju, uključuju i brišu na [Lists → Bypass](/docs/configure/lists#add-bypass-lists), gdje se nalaze i **Add from Catalog** i broj **Used By** za svaku listu. Kartica Bypass samo bira koje omogućene liste koristi svaki kontekst. Omogućena Bypass lista uključuje se u zakazana ažuriranja samo dok je uključena njena odgovarajuća zaštita **Providers**, **Tor** ili **VPN**.
 
 ## Provjerite aktivno stanje \{#verify-the-active-state}
 
-Nakon spremanja otvorite **Status → Bypass** i potvrdite da je svaka namjeravana zaštita `On`, da su odabrani interfejsi tačni te da je **Discovery Zone** `Present` kada je Discovery uključen. Potvrdite da su **Firewall Rules Loaded** i **Firewall Rules Current** postavljeni na `Yes` za zaštite zaštitnog zida. Tabela Bypass Lists prikazuje broj sačuvanih unosa i posljednje preuzimanje.
+Nakon spremanja otvorite **Status → Bypass** i potvrdite da je svaka namjeravana zaštita `On`, da **Address Blocking** prikazuje namjeravani odabir, da su odabrani interfejsi tačni te da je **Discovery Zone** `Present` kada je Discovery uključen. Potvrdite da su **Firewall Rules Loaded** i **Firewall Rules Current** postavljeni na `Yes` za zaštite zaštitnog zida. Tabela Bypass Lists prikazuje broj sačuvanih unosa i posljednje preuzimanje.
 
 Preusmjeravanje običnog DNS-a zadržava postojeći minutni postupak usklađivanja nakon dva opažanja poslije promjena slušača Resolvera. Sidro `sinkhole/bypass` učitava se nezavisno od `sinkhole/ip`, pa isključivanje bilo koje funkcije ne remeti drugu.

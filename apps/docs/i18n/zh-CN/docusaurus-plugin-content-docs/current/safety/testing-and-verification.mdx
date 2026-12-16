@@ -56,7 +56,7 @@ Sinkhole 拒绝替换 Unbound 唯一 Python 模块插槽中的 pfBlockerNG DNSBL
 1. 启用 **Redirect**，确认其地址族有 Resolver 监听地址，并向其他目标发送普通 UDP 和 TCP 端口 53 查询。确认 pfSense 收到这些查询。
 2. 只在可丢弃配置中添加故意无效的豁免，并确认重定向变为 **Paused**，而不是加载部分规则。恢复有效数据，等待两次每分钟观察，并确认 **pfSense Loaded Rules** 恢复为 `Yes`。
 3. 启用 **TLS and QUIC**，然后确认前往实验室目标的 TCP 和 UDP 端口 853 被阻止，而前往防火墙的流量不受阻止。
-4. 添加一个已禁用的 Bypass List，其中仅包含虚构域名、地址、CIDR、注释和无效数据。启用该列表及其对应保护，然后确认有效名称和地址被阻止、无效行被跳过，且后续获取失败会保留已保存副本。
+4. 添加一个已禁用的 Bypass List，其中仅包含虚构域名、地址、CIDR、注释和无效数据。启用该列表及其对应保护，然后确认有效名称和地址被阻止（**Address Blocking** 为 **Block every port** 时，**Encrypted DNS** 列表中的地址在所有端口上被阻止；为 **Block DNS ports only** 时仅在 TCP 和 UDP 端口 `53`、`443` 和 `853` 上被阻止；为 **Block names only** 时完全不被阻止）、无效行被跳过，且后续获取失败会保留已保存副本。
 5. 确认 Firefox 和 Private Relay 测试查询收到 `NXDOMAIN`。确认 DDR 在 **Answer with no records** 模式下返回空的 `NOERROR` 响应。
 6. 在实验室中配置 Resolver 的 SSL/TLS 服务后，确认 **Advertise** 返回包含证书主机名、`alpn=dot` 和端口 `853` 的 SVCB。关闭该服务并确认保存 **Advertise** 无法通过验证。
 7. 启用标准 VPN 端口，并针对实验室目标测试 TCP 和 UDP `1194`、UDP `51820`、UDP `500` 和 `4500` 以及 ESP。确认发往防火墙的流量未被阻止。

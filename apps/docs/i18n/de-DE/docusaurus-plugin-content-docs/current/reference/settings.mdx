@@ -118,23 +118,24 @@ Der Minutenprozessor sendet höchstens 20 Nachrichten pro Lauf und 60 Nachrichte
 
 ## Bypass-Schutz \{#bypass-protection}
 
-| Feld                                   | Standard | Beschreibung                                                                                                                             |
-|----------------------------------------|----------|------------------------------------------------------------------------------------------------------------------------------------------|
-| Apply to                               | Empty    | Clientseitige Eingangsschnittstellen, die von jedem Bypass-Schutz gemeinsam verwendet werden.                                            |
-| Redirect                               | Off      | Leitet gewöhnlichen UDP- und TCP-Port-53-Verkehr auf ausgewählten Schnittstellen an die Firewall.                                        |
-| Exempt Sources                         | Empty    | Eine IPv4- oder IPv6-Adresse, ein CIDR-Netzwerk oder ein vorhandener Host-/Netzwerk-Alias pro Zeile, der die Plain-DNS-Umleitung umgeht. |
-| Exempt Destinations                    | Empty    | Eine Ziel-IP-Adresse, ein CIDR oder ein Alias pro Zeile, der die Plain-DNS-Umleitung umgeht.                                             |
-| Bypass Lists                           | Empty    | Aktivierte Bypass Lists, die dieser Kontext verwendet; die Quellen selbst werden unter Lists verwaltet.                                  |
-| TLS and QUIC                           | Off      | Blockiert TCP- und UDP-Port 853 zu anderen Zielen als der Firewall.                                                                      |
-| Providers                              | Off      | Blockiert Namen und Adressen aus den ausgewählten Bypass Lists des Typs **Encrypted DNS**.                                               |
-| Firefox                                | Off      | Gibt `NXDOMAIN` für Firefox' Canary-Namen für automatisches DNS-over-HTTPS und dessen Subdomains zurück.                                 |
-| Private Relay                          | Off      | Gibt `NXDOMAIN` für Apples zwei Verfügbarkeitsnamen von Private Relay zurück.                                                            |
-| Discovery                              | Off      | Lässt DDR unverändert, kündigt DNS over TLS der Firewall an oder antwortet mit `NOERROR` ohne Einträge.                                  |
-| Tor                                    | Off      | Blockiert Namen und Adressen aus den ausgewählten Bypass Lists des Typs **Tor**.                                                         |
-| VPN (Block listed VPN providers)       | Off      | Blockiert Namen und Adressen aus den ausgewählten Bypass Lists des Typs **VPN**.                                                         |
-| VPN (Block standard VPN ports)         | Off      | Blockiert OpenVPN-, WireGuard- und IPsec-UDP-Ports sowie ESP zu anderen Zielen als der Firewall.                                         |
-| Block Exemptions → Exempt Sources      | Empty    | Eine IP-Adresse, ein CIDR oder ein Alias pro Zeile, dessen Verkehr jede Bypass-Firewall-Sperre umgeht.                                   |
-| Block Exemptions → Exempt Destinations | Empty    | Eine Ziel-IP-Adresse, ein CIDR oder ein Alias pro Zeile, den keine Bypass-Firewall-Sperre aufhält.                                       |
+| Feld                                   | Standard         | Beschreibung                                                                                                                             |
+|----------------------------------------|------------------|------------------------------------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | Clientseitige Eingangsschnittstellen, die von jedem Bypass-Schutz gemeinsam verwendet werden.                                            |
+| Redirect                               | Off              | Leitet gewöhnlichen UDP- und TCP-Port-53-Verkehr auf ausgewählten Schnittstellen an die Firewall.                                        |
+| Exempt Sources                         | Empty            | Eine IPv4- oder IPv6-Adresse, ein CIDR-Netzwerk oder ein vorhandener Host-/Netzwerk-Alias pro Zeile, der die Plain-DNS-Umleitung umgeht. |
+| Exempt Destinations                    | Empty            | Eine Ziel-IP-Adresse, ein CIDR oder ein Alias pro Zeile, der die Plain-DNS-Umleitung umgeht.                                             |
+| Bypass Lists                           | Empty            | Aktivierte Bypass Lists, die dieser Kontext verwendet; die Quellen selbst werden unter Lists verwaltet.                                  |
+| TLS and QUIC                           | Off              | Blockiert TCP- und UDP-Port 853 zu anderen Zielen als der Firewall.                                                                      |
+| Providers                              | Off              | Blockiert Namen aus den ausgewählten Bypass Lists des Typs **Encrypted DNS** und, je nach **Address Blocking**, deren Adressen.          |
+| Address Blocking                       | Block every port | Wie **Providers** Adressen aus **Encrypted DNS**-Listen blockiert: auf jedem Port, nur auf TCP und UDP 53, 443 und 853 oder gar nicht.   |
+| Firefox                                | Off              | Gibt `NXDOMAIN` für Firefox' Canary-Namen für automatisches DNS-over-HTTPS und dessen Subdomains zurück.                                 |
+| Private Relay                          | Off              | Gibt `NXDOMAIN` für Apples zwei Verfügbarkeitsnamen von Private Relay zurück.                                                            |
+| Discovery                              | Off              | Lässt DDR unverändert, kündigt DNS over TLS der Firewall an oder antwortet mit `NOERROR` ohne Einträge.                                  |
+| Tor                                    | Off              | Blockiert Namen und Adressen aus den ausgewählten Bypass Lists des Typs **Tor**.                                                         |
+| VPN (Block listed VPN providers)       | Off              | Blockiert Namen und Adressen aus den ausgewählten Bypass Lists des Typs **VPN**.                                                         |
+| VPN (Block standard VPN ports)         | Off              | Blockiert OpenVPN-, WireGuard- und IPsec-UDP-Ports sowie ESP zu anderen Zielen als der Firewall.                                         |
+| Block Exemptions → Exempt Sources      | Empty            | Eine IP-Adresse, ein CIDR oder ein Alias pro Zeile, dessen Verkehr jede Bypass-Firewall-Sperre umgeht.                                   |
+| Block Exemptions → Exempt Destinations | Empty            | Eine Ziel-IP-Adresse, ein CIDR oder ein Alias pro Zeile, den keine Bypass-Firewall-Sperre aufhält.                                       |
 
 Jede gespeicherte Umleitungsausnahme muss gültig sein, bevor Umleitungsregeln verwendet werden. IPv4 zielt nur dann auf `127.0.0.1`, wenn der Resolver dort lauscht, und verwendet andernfalls die Schnittstellenadresse; IPv6 verwendet immer die Schnittstellenadresse. **Discovery → Advertise** erfordert den SSL/TLS-Dienst des DNS Resolvers und den Hostnamen des Zertifikats.
 

@@ -1117,11 +1117,30 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
         return [
             'configuration' => $policy,
             'clients' => $this->bypassNetworksByFamily($clients, true),
-            'destinations' => $this->bypassNetworksByFamily($destinations, false),
+            'destinations' => $this->bypassNetworksByFamily($destinations['all_ports'], false),
+            'encrypted_dns_destinations' => $this->bypassNetworksByFamily(
+                $destinations['encrypted_dns'],
+                false,
+            ),
         ];
     }
 
-    /** @since 1.3.0 */
+    /**
+     * pfSense Adapter - Bypass Provider Networks.
+     *
+     * The Encrypted DNS address mode decides where Encrypted DNS list addresses
+     * go: beside Tor and VPN addresses on every port (Strict), into their own
+     * group for the DNS ports (DNS ports only), or nowhere (Name only).
+     *
+     * @param array           $policy - Policy.
+     * @param array           $global - Global.
+     * @param BypassListStore $store  - Store.
+     *
+     * @return array{encrypted_dns: list<string>, all_ports: list<string>}
+     *
+     * @since 1.3.0
+     * @private
+     */
     private function bypassProviderNetworks(
         array $policy,
         array $global,
@@ -1131,7 +1150,14 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
         $selected = is_array($policy['selected_lists'] ?? null)
             ? array_fill_keys($policy['selected_lists'], true)
             : array_fill_keys(array_keys($lists), true);
-        $networks = [];
+        $encryptedDnsMode = BypassConfiguration::encryptedDnsAddressMode(
+            $policy['encrypted_dns_addresses'] ?? null,
+        );
+        $networks = [
+            'encrypted_dns' => [],
+            'all_ports' => [],
+        ];
+        $networkCount = 0;
 
         foreach ($lists as $identifier => $list) {
             if (
@@ -1147,9 +1173,23 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
                 continue;
             }
 
-            $networks = array_merge($networks, $store->readNetworks($identifier));
+            $isEncryptedDns = $list['kind'] === BypassConfiguration::KIND_ENCRYPTED_DNS;
 
-            if (count($networks) > IpNetwork::MAXIMUM_NETWORKS) {
+            if ($isEncryptedDns && $encryptedDnsMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY) {
+                continue;
+            }
+
+            $listNetworks = $store->readNetworks($identifier);
+            $group = (
+                $isEncryptedDns
+                && $encryptedDnsMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS
+            )
+                ? 'encrypted_dns'
+                : 'all_ports';
+            $networks[$group] = array_merge($networks[$group], $listNetworks);
+            $networkCount += count($listNetworks);
+
+            if ($networkCount > IpNetwork::MAXIMUM_NETWORKS) {
                 throw new RuntimeException('The merged Bypass List network limit was exceeded.');
             }
         }
@@ -1157,11 +1197,18 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
         $exemptions = BypassRuleConfiguration::splitExemptions(
             BypassConfiguration::effectiveExemptions($policy)['destinations'],
         );
+        $excluded = array_merge($this->ipProtectedAddresses(), $exemptions['literals']);
 
-        return IpNetwork::subtract(
-            IpNetwork::merge($networks),
-            array_merge($this->ipProtectedAddresses(), $exemptions['literals']),
-        );
+        return [
+            'encrypted_dns' => IpNetwork::subtract(
+                IpNetwork::merge($networks['encrypted_dns']),
+                $excluded,
+            ),
+            'all_ports' => IpNetwork::subtract(
+                IpNetwork::merge($networks['all_ports']),
+                $excluded,
+            ),
+        ];
     }
 
     /** @since 1.3.0 */
@@ -3229,7 +3276,7 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
                 || ($list['enabled'] ?? false) !== true
                 || !is_string($identifier)
                 || !is_string($list['kind'] ?? null)
-                || !BypassConfiguration::sourceUsedAnywhere(
+                || !BypassConfiguration::sourceAddressesUsedAnywhere(
                     $configuration,
                     $identifier,
                     $list['kind'],

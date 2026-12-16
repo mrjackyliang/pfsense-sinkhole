@@ -118,23 +118,24 @@ Minuttprosessoren sender høyst 20 meldinger per kjøring og 60 meldinger per re
 
 ## Bypass-beskyttelse \{#bypass-protection}
 
-| Felt                                   | Standard | Beskrivelse                                                                                                                                 |
-|----------------------------------------|----------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| Apply to                               | Empty    | Klientvendte ankomstgrensesnitt som deles av all Bypass-beskyttelse.                                                                        |
-| Redirect                               | Off      | Sender vanlig UDP- og TCP-trafikk på port 53 på valgte grensesnitt til brannmuren.                                                          |
-| Exempt Sources                         | Empty    | Én IPv4- eller IPv6-adresse, ett CIDR-nettverk eller ett eksisterende verts-/nettverksalias per linje som omgår omdirigering av vanlig DNS. |
-| Exempt Destinations                    | Empty    | Én mål-IP-adresse, CIDR eller alias per linje som omgår omdirigering av vanlig DNS.                                                         |
-| Bypass Lists                           | Empty    | Aktiverte Bypass Lists som denne konteksten bruker; selve kildene administreres på Lists.                                                   |
-| TLS and QUIC                           | Off      | Blokkerer TCP- og UDP-port 853 til andre mål enn brannmuren.                                                                                |
-| Providers                              | Off      | Blokkerer navn og adresser fra de valgte **Encrypted DNS** Bypass Lists.                                                                    |
-| Firefox                                | Off      | Returnerer `NXDOMAIN` for Firefox' kanarinavn for automatisk DNS-over-HTTPS og underdomenene.                                               |
-| Private Relay                          | Off      | Returnerer `NXDOMAIN` for Apples to tilgjengelighetsnavn for Private Relay.                                                                 |
-| Discovery                              | Off      | Lar DDR være urørt, annonserer brannmurens DNS over TLS eller svarer `NOERROR` uten poster.                                                 |
-| Tor                                    | Off      | Blokkerer navn og adresser fra de valgte **Tor** Bypass Lists.                                                                              |
-| VPN (Block listed VPN providers)       | Off      | Blokkerer navn og adresser fra de valgte **VPN** Bypass Lists.                                                                              |
-| VPN (Block standard VPN ports)         | Off      | Blokkerer UDP-porter for OpenVPN, WireGuard og IPsec samt ESP til andre mål enn brannmuren.                                                 |
-| Block Exemptions → Exempt Sources      | Empty    | Én IP-adresse, CIDR eller alias per linje der trafikken slipper forbi alle Bypass-brannmurblokkeringer.                                     |
-| Block Exemptions → Exempt Destinations | Empty    | Én mål-IP-adresse, CIDR eller alias per linje som ingen Bypass-brannmurblokkering stopper.                                                  |
+| Felt                                   | Standard         | Beskrivelse                                                                                                                                          |
+|----------------------------------------|------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | Klientvendte ankomstgrensesnitt som deles av all Bypass-beskyttelse.                                                                                 |
+| Redirect                               | Off              | Sender vanlig UDP- og TCP-trafikk på port 53 på valgte grensesnitt til brannmuren.                                                                   |
+| Exempt Sources                         | Empty            | Én IPv4- eller IPv6-adresse, ett CIDR-nettverk eller ett eksisterende verts-/nettverksalias per linje som omgår omdirigering av vanlig DNS.          |
+| Exempt Destinations                    | Empty            | Én mål-IP-adresse, CIDR eller alias per linje som omgår omdirigering av vanlig DNS.                                                                  |
+| Bypass Lists                           | Empty            | Aktiverte Bypass Lists som denne konteksten bruker; selve kildene administreres på Lists.                                                            |
+| TLS and QUIC                           | Off              | Blokkerer TCP- og UDP-port 853 til andre mål enn brannmuren.                                                                                         |
+| Providers                              | Off              | Blokkerer navn fra de valgte **Encrypted DNS** Bypass Lists og, avhengig av **Address Blocking**, adressene deres.                                   |
+| Address Blocking                       | Block every port | Hvordan **Providers** blokkerer adresser fra **Encrypted DNS**-lister: på alle porter, bare på TCP og UDP 53, 443 og 853 eller ikke i det hele tatt. |
+| Firefox                                | Off              | Returnerer `NXDOMAIN` for Firefox' kanarinavn for automatisk DNS-over-HTTPS og underdomenene.                                                        |
+| Private Relay                          | Off              | Returnerer `NXDOMAIN` for Apples to tilgjengelighetsnavn for Private Relay.                                                                          |
+| Discovery                              | Off              | Lar DDR være urørt, annonserer brannmurens DNS over TLS eller svarer `NOERROR` uten poster.                                                          |
+| Tor                                    | Off              | Blokkerer navn og adresser fra de valgte **Tor** Bypass Lists.                                                                                       |
+| VPN (Block listed VPN providers)       | Off              | Blokkerer navn og adresser fra de valgte **VPN** Bypass Lists.                                                                                       |
+| VPN (Block standard VPN ports)         | Off              | Blokkerer UDP-porter for OpenVPN, WireGuard og IPsec samt ESP til andre mål enn brannmuren.                                                          |
+| Block Exemptions → Exempt Sources      | Empty            | Én IP-adresse, CIDR eller alias per linje der trafikken slipper forbi alle Bypass-brannmurblokkeringer.                                              |
+| Block Exemptions → Exempt Destinations | Empty            | Én mål-IP-adresse, CIDR eller alias per linje som ingen Bypass-brannmurblokkering stopper.                                                           |
 
 Alle lagrede omdirigeringsunntak må være gyldige før omdirigeringsregler brukes. IPv4 bruker `127.0.0.1` som mål bare når Resolver lytter der, og bruker ellers grensesnittadressen. IPv6 bruker alltid grensesnittadressen. **Discovery → Advertise** krever DNS Resolverens SSL/TLS-tjeneste og sertifikatvertsnavn.
 

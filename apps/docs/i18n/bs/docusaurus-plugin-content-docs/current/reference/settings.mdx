@@ -118,23 +118,24 @@ Minutni procesor šalje najviše 20 poruka po pokretanju i 60 poruka po pravilu 
 
 ## Bypass zaštita \{#bypass-protection}
 
-| Polje                                  | Zadano | Opis                                                                                                                         |
-|----------------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------|
-| Apply to                               | Empty  | Interfejsi dolaznog saobraćaja klijenata koje dijele sve Bypass zaštite.                                                     |
-| Redirect                               | Off    | Šalje obični UDP i TCP saobraćaj porta 53 na odabranim interfejsima zaštitnom zidu.                                          |
-| Exempt Sources                         | Empty  | Jedna IPv4 ili IPv6 adresa, CIDR mreža ili postojeći alias hosta/mreže po redu koji zaobilazi preusmjeravanje običnog DNS-a. |
-| Exempt Destinations                    | Empty  | Jedna odredišna IP adresa, CIDR ili alias po redu koji zaobilazi preusmjeravanje običnog DNS-a.                              |
-| Bypass Lists                           | Empty  | Omogućene Bypass liste koje ovaj kontekst koristi; samim izvorima upravlja se na kartici Lists.                              |
-| TLS and QUIC                           | Off    | Blokira TCP i UDP port 853 prema odredištima koja nisu zaštitni zid.                                                         |
-| Providers                              | Off    | Blokira nazive i adrese iz odabranih Bypass Lists vrste **Encrypted DNS**.                                                   |
-| Firefox                                | Off    | Vraća `NXDOMAIN` za Firefoxov kanarski naziv automatskog DNS-over-HTTPS-a i njegove poddomene.                               |
-| Private Relay                          | Off    | Vraća `NXDOMAIN` za dva Appleova naziva dostupnosti usluge Private Relay.                                                    |
-| Discovery                              | Off    | Ostavlja DDR nepromijenjenim, oglašava DNS over TLS zaštitnog zida ili odgovara s `NOERROR` bez zapisa.                      |
-| Tor                                    | Off    | Blokira nazive i adrese iz odabranih Bypass Lists vrste **Tor**.                                                             |
-| VPN (Block listed VPN providers)       | Off    | Blokira nazive i adrese iz odabranih Bypass Lists vrste **VPN**.                                                             |
-| VPN (Block standard VPN ports)         | Off    | Blokira UDP portove OpenVPN-a, WireGuarda i IPsec-a te ESP prema odredištima koja nisu zaštitni zid.                         |
-| Block Exemptions → Exempt Sources      | Empty  | Jedna IP adresa, CIDR ili alias po redu čiji saobraćaj zaobilazi svaku Bypass blokadu zaštitnog zida.                        |
-| Block Exemptions → Exempt Destinations | Empty  | Jedna odredišna IP adresa, CIDR ili alias po redu koje nijedna Bypass blokada zaštitnog zida ne zaustavlja.                  |
+| Polje                                  | Zadano           | Opis                                                                                                                         |
+|----------------------------------------|------------------|------------------------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | Interfejsi dolaznog saobraćaja klijenata koje dijele sve Bypass zaštite.                                                     |
+| Redirect                               | Off              | Šalje obični UDP i TCP saobraćaj porta 53 na odabranim interfejsima zaštitnom zidu.                                          |
+| Exempt Sources                         | Empty            | Jedna IPv4 ili IPv6 adresa, CIDR mreža ili postojeći alias hosta/mreže po redu koji zaobilazi preusmjeravanje običnog DNS-a. |
+| Exempt Destinations                    | Empty            | Jedna odredišna IP adresa, CIDR ili alias po redu koji zaobilazi preusmjeravanje običnog DNS-a.                              |
+| Bypass Lists                           | Empty            | Omogućene Bypass liste koje ovaj kontekst koristi; samim izvorima upravlja se na kartici Lists.                              |
+| TLS and QUIC                           | Off              | Blokira TCP i UDP port 853 prema odredištima koja nisu zaštitni zid.                                                         |
+| Providers                              | Off              | Blokira nazive iz odabranih Bypass Lists vrste **Encrypted DNS** i, zavisno od **Address Blocking**, njihove adrese.         |
+| Address Blocking                       | Block every port | Kako **Providers** blokira adrese sa lista **Encrypted DNS**: na svakom portu, samo na TCP i UDP 53, 443 i 853 ili nikako.   |
+| Firefox                                | Off              | Vraća `NXDOMAIN` za Firefoxov kanarski naziv automatskog DNS-over-HTTPS-a i njegove poddomene.                               |
+| Private Relay                          | Off              | Vraća `NXDOMAIN` za dva Appleova naziva dostupnosti usluge Private Relay.                                                    |
+| Discovery                              | Off              | Ostavlja DDR nepromijenjenim, oglašava DNS over TLS zaštitnog zida ili odgovara s `NOERROR` bez zapisa.                      |
+| Tor                                    | Off              | Blokira nazive i adrese iz odabranih Bypass Lists vrste **Tor**.                                                             |
+| VPN (Block listed VPN providers)       | Off              | Blokira nazive i adrese iz odabranih Bypass Lists vrste **VPN**.                                                             |
+| VPN (Block standard VPN ports)         | Off              | Blokira UDP portove OpenVPN-a, WireGuarda i IPsec-a te ESP prema odredištima koja nisu zaštitni zid.                         |
+| Block Exemptions → Exempt Sources      | Empty            | Jedna IP adresa, CIDR ili alias po redu čiji saobraćaj zaobilazi svaku Bypass blokadu zaštitnog zida.                        |
+| Block Exemptions → Exempt Destinations | Empty            | Jedna odredišna IP adresa, CIDR ili alias po redu koje nijedna Bypass blokada zaštitnog zida ne zaustavlja.                  |
 
 Svaki sačuvani izuzetak preusmjeravanja mora biti važeći prije upotrebe bilo kojeg pravila preusmjeravanja. IPv4 cilja `127.0.0.1` samo kada Resolver tamo sluša, a inače koristi adresu interfejsa; IPv6 uvijek koristi adresu interfejsa. **Discovery → Advertise** zahtijeva SSL/TLS uslugu DNS Resolvera i naziv hosta certifikata.
 

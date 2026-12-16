@@ -116,23 +116,24 @@ The minute processor sends at most 20 messages per run and 60 messages per rule 
 
 ## Bypass Protection \{#bypass-protection}
 
-| Field                                  | Default | Description                                                                                                       |
-|----------------------------------------|---------|-------------------------------------------------------------------------------------------------------------------|
-| Apply to                               | Empty   | Client-facing arrival interfaces shared by every Bypass protection.                                               |
-| Redirect                               | Off     | Sends ordinary UDP and TCP port 53 traffic on selected interfaces to the firewall.                                |
-| Exempt Sources                         | Empty   | One IPv4 or IPv6 address, CIDR network, or existing host/network alias per line that bypasses plain-DNS redirect. |
-| Exempt Destinations                    | Empty   | One destination IP address, CIDR, or alias per line that bypasses plain-DNS redirect.                             |
-| Bypass Lists                           | Empty   | Enabled Bypass Lists this context uses; the sources themselves are managed on Lists.                              |
-| TLS and QUIC                           | Off     | Blocks TCP and UDP port 853 to destinations other than the firewall.                                              |
-| Providers                              | Off     | Blocks names and addresses from the selected **Encrypted DNS** Bypass Lists.                                      |
-| Firefox                                | Off     | Returns `NXDOMAIN` for Firefox's automatic DNS-over-HTTPS canary name and its subdomains.                         |
-| Private Relay                          | Off     | Returns `NXDOMAIN` for Apple's two Private Relay availability names.                                              |
-| Discovery                              | Off     | Leaves DDR untouched, advertises the firewall's DNS over TLS, or answers `NOERROR` with no records.               |
-| Tor                                    | Off     | Blocks names and addresses from the selected **Tor** Bypass Lists.                                                |
-| VPN (Block listed VPN providers)       | Off     | Blocks names and addresses from the selected **VPN** Bypass Lists.                                                |
-| VPN (Block standard VPN ports)         | Off     | Blocks OpenVPN, WireGuard, IPsec UDP ports, and ESP to destinations other than the firewall.                      |
-| Block Exemptions → Exempt Sources      | Empty   | One IP address, CIDR, or alias per line whose traffic skips every Bypass firewall block.                          |
-| Block Exemptions → Exempt Destinations | Empty   | One destination IP address, CIDR, or alias per line that no Bypass firewall block stops.                          |
+| Field                                  | Default          | Description                                                                                                                    |
+|----------------------------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | Client-facing arrival interfaces shared by every Bypass protection.                                                            |
+| Redirect                               | Off              | Sends ordinary UDP and TCP port 53 traffic on selected interfaces to the firewall.                                             |
+| Exempt Sources                         | Empty            | One IPv4 or IPv6 address, CIDR network, or existing host/network alias per line that bypasses plain-DNS redirect.              |
+| Exempt Destinations                    | Empty            | One destination IP address, CIDR, or alias per line that bypasses plain-DNS redirect.                                          |
+| Bypass Lists                           | Empty            | Enabled Bypass Lists this context uses; the sources themselves are managed on Lists.                                           |
+| TLS and QUIC                           | Off              | Blocks TCP and UDP port 853 to destinations other than the firewall.                                                           |
+| Providers                              | Off              | Blocks names from the selected **Encrypted DNS** Bypass Lists and, depending on **Address Blocking**, their addresses.         |
+| Address Blocking                       | Block every port | How **Providers** blocks **Encrypted DNS** list addresses: on every port, only on TCP and UDP 53, 443, and 853, or not at all. |
+| Firefox                                | Off              | Returns `NXDOMAIN` for Firefox's automatic DNS-over-HTTPS canary name and its subdomains.                                      |
+| Private Relay                          | Off              | Returns `NXDOMAIN` for Apple's two Private Relay availability names.                                                           |
+| Discovery                              | Off              | Leaves DDR untouched, advertises the firewall's DNS over TLS, or answers `NOERROR` with no records.                            |
+| Tor                                    | Off              | Blocks names and addresses from the selected **Tor** Bypass Lists.                                                             |
+| VPN (Block listed VPN providers)       | Off              | Blocks names and addresses from the selected **VPN** Bypass Lists.                                                             |
+| VPN (Block standard VPN ports)         | Off              | Blocks OpenVPN, WireGuard, IPsec UDP ports, and ESP to destinations other than the firewall.                                   |
+| Block Exemptions → Exempt Sources      | Empty            | One IP address, CIDR, or alias per line whose traffic skips every Bypass firewall block.                                       |
+| Block Exemptions → Exempt Destinations | Empty            | One destination IP address, CIDR, or alias per line that no Bypass firewall block stops.                                       |
 
 Every saved redirect exemption must be valid before any redirect rules are used. IPv4 targets `127.0.0.1` only when the Resolver listens there and otherwise uses the interface address; IPv6 always uses the interface address. **Discovery → Advertise** requires the DNS Resolver's SSL/TLS service and certificate hostname.
 

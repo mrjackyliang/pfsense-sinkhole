@@ -325,6 +325,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $isAll === false) {
                 'discovery' => is_string($_POST['discovery'] ?? null)
                     ? $_POST['discovery']
                     : BypassConfiguration::DISCOVERY_OFF,
+                'encrypted_dns_addresses' => BypassConfiguration::encryptedDnsAddressMode(
+                    $_POST['encrypted_dns_addresses'] ?? null,
+                ),
                 'block_tor' => isset($_POST['block_tor']),
                 'block_vpn' => isset($_POST['block_vpn']),
                 'block_vpn_ports' => isset($_POST['block_vpn_ports']),
@@ -450,6 +453,11 @@ foreach ($displayInterfaces as $interface) {
 }
 
 $overviewRows = [];
+$encryptedDnsAddressLabels = [
+    BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_strict'),
+    BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_dns_ports'),
+    BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_name_only'),
+];
 
 if ($isAll) {
     $protectionLabels = [
@@ -476,10 +484,26 @@ if ($isAll) {
 
         $overviewProtections = [];
 
+        $overviewAddressMode = BypassConfiguration::encryptedDnsAddressMode(
+            $overviewSettings['encrypted_dns_addresses'] ?? null,
+        );
+
         foreach ($protectionLabels as $protectionField => $protectionLabel) {
-            if (($overviewSettings[$protectionField] ?? false) === true) {
-                $overviewProtections[] = $protectionLabel;
+            if (($overviewSettings[$protectionField] ?? false) !== true) {
+                continue;
             }
+
+            if (
+                $protectionField === 'block_encrypted_dns'
+                && $overviewAddressMode !== BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT
+            ) {
+                $protectionLabel = pfsensePackageSinkholeTranslate('bxpage_protection_mode', [
+                    $protectionLabel,
+                    $encryptedDnsAddressLabels[$overviewAddressMode],
+                ]);
+            }
+
+            $overviewProtections[] = $protectionLabel;
         }
 
         if (($overviewSettings['discovery'] ?? BypassConfiguration::DISCOVERY_OFF) !== BypassConfiguration::DISCOVERY_OFF) {
@@ -770,6 +794,7 @@ if ($contextSectionInputs > 0) {
 
 $encryptedSection = new Form_Section(pfsensePackageSinkholeTranslate('encrypted_dns'));
 $encryptedSectionInputs = 0;
+$showsAddressMode = false;
 $encryptedCheckboxes = [
     'block_tls_quic' => [
         pfsensePackageSinkholeTranslate('tls_and_quic'),
@@ -801,6 +826,22 @@ foreach ($encryptedCheckboxes as $checkboxField => $checkboxLabels) {
         ($displaySettings[$checkboxField] ?? false) === true,
     ));
     $encryptedSectionInputs++;
+
+    if (
+        $checkboxField === 'block_encrypted_dns'
+        && ($showField('encrypted_dns_addresses') || $isGlobal)
+    ) {
+        $addressModeInput = new Form_Select(
+            'encrypted_dns_addresses',
+            pfsensePackageSinkholeTranslate('encrypted_dns_addresses'),
+            BypassConfiguration::encryptedDnsAddressMode($displaySettings['encrypted_dns_addresses'] ?? null),
+            $encryptedDnsAddressLabels,
+        );
+        $addressModeInput->setHelp(pfsensePackageSinkholeTranslate('encrypted_dns_addresses_help'));
+        $encryptedSection->addInput($addressModeInput);
+        $encryptedSectionInputs++;
+        $showsAddressMode = true;
+    }
 }
 
 if ($showField('discovery') || $isGlobal) {
@@ -910,6 +951,25 @@ events.push(function () {
 	$('#remove_context_settings').on('click', function () {
 		return confirm(<?=json_encode($removeLabel . '?', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)?>);
 	});
+});
+</script>
+<?php endif; ?>
+<?php if ($showsAddressMode): ?>
+<script>
+events.push(function () {
+	var encryptedDnsInput = document.getElementById('block_encrypted_dns');
+	if (!encryptedDnsInput) {
+		return;
+	}
+
+	function toggleAddressMode() {
+		if (typeof hideInput === 'function') {
+			hideInput('encrypted_dns_addresses', !encryptedDnsInput.checked);
+		}
+	}
+
+	encryptedDnsInput.addEventListener('change', toggleAddressMode);
+	toggleAddressMode();
 });
 </script>
 <?php endif; ?>

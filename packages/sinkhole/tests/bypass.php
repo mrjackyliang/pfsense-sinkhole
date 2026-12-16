@@ -235,6 +235,94 @@ function sinkholeBypassTestSaveDnsList(
     ]);
 }
 
+/**
+ * Sinkhole Bypass Test - Encrypted DNS Address Rules.
+ *
+ * Saves one invented Encrypted DNS list and one invented Tor list in Global,
+ * applies the storage overrides, and returns the loaded context anchor text.
+ *
+ * @param string $root      - Temporary fixture root.
+ * @param array  $overrides - Global Bypass storage overrides.
+ *
+ * @return string
+ *
+ * @since 1.4.0
+ */
+function sinkholeBypassTestEncryptedDnsRules(string $root, array $overrides = []): string
+{
+    global $sinkholeStubInterfaceAddresses;
+    global $sinkholeStubInterfaces;
+    global $sinkholeStubRealInterfaces;
+
+    $lists = [
+        str_repeat('c', 32) => [
+            'descr' => 'Invented encrypted DNS list',
+            'url' => 'https://example.test/encrypted-dns.txt',
+            'kind' => BypassConfiguration::KIND_ENCRYPTED_DNS,
+            'network' => '198.51.100.0/24',
+        ],
+        str_repeat('e', 32) => [
+            'descr' => 'Invented Tor list',
+            'url' => 'https://example.test/tor.txt',
+            'kind' => BypassConfiguration::KIND_TOR,
+            'network' => '203.0.113.0/24',
+        ],
+    ];
+    $paths = sinkholeBypassTestPaths($root);
+    $listRows = [];
+
+    if (!is_dir($paths->bypassListDirectory)) {
+        mkdir($paths->bypassListDirectory, 0700, true);
+    }
+
+    foreach ($lists as $identifier => $list) {
+        file_put_contents($paths->bypassListFile($identifier), "I\t" . $list['network'] . "\n");
+        file_put_contents(
+            $paths->bypassMetadataFile($identifier),
+            json_encode(['url' => $list['url']]) . PHP_EOL,
+        );
+        $listRows[] = [
+            'id' => $identifier,
+            'descr' => $list['descr'],
+            'url' => $list['url'],
+            'enabled' => 'on',
+            'kind' => $list['kind'],
+        ];
+    }
+
+    sinkholeStubReset([
+        'aliases' => [
+            'alias' => [
+                [
+                    'name' => 'IP4_CENTRALSTATION',
+                    'type' => 'host',
+                    'address' => '192.0.2.40',
+                ],
+                [
+                    'name' => 'example_site',
+                    'type' => 'host',
+                    'address' => 'www.example.com',
+                ],
+            ],
+        ],
+        'installedpackages' => ['sinkhole' => [
+            'redirect' => ['interfaces' => ['item' => ['lan']]],
+            'bypass' => sinkholeBypassTestStorage($listRows, array_replace([
+                'block_encrypted_dns' => 'on',
+                'block_tor' => 'on',
+            ], $overrides)),
+        ]],
+    ]);
+    $sinkholeStubInterfaces = ['lan' => 'LAN'];
+    $sinkholeStubInterfaceAddresses = ['lan' => ['ipv4' => '192.0.2.1']];
+    $sinkholeStubRealInterfaces = ['lan' => 'igc0'];
+
+    return (new PfSenseAdapter(
+        $paths,
+        new StateStore($paths->stateFile, $paths->statusFile),
+    ))->bypassAnchorText();
+}
+
 sinkholeTestRun([
     'Bypass protection is off by default for fresh and upgraded configurations' => static function (): void {
         $root = sinkholeTestTemporaryDirectory();
@@ -3061,6 +3149,676 @@ RULES;
             sinkholeTestRemoveTemporaryDirectory($root);
         }
     },
+    'DNS ports only mode blocks encrypted DNS provider addresses only on DNS ports' => static function (): void {
+        global $sinkholeStubInterfaceAddresses;
+        global $sinkholeStubInterfaces;
+        global $sinkholeStubRealInterfaces;
+
+        $root = sinkholeTestTemporaryDirectory();
+        $dnsIdentifier = str_repeat('c', 32);
+        $torIdentifier = str_repeat('e', 32);
+        $lists = [
+            $dnsIdentifier => [
+                'descr' => 'Invented encrypted DNS list',
+                'url' => 'https://example.test/encrypted-dns.txt',
+                'kind' => BypassConfiguration::KIND_ENCRYPTED_DNS,
+                'network' => '198.51.100.0/24',
+            ],
+            $torIdentifier => [
+                'descr' => 'Invented Tor list',
+                'url' => 'https://example.test/tor.txt',
+                'kind' => BypassConfiguration::KIND_TOR,
+                'network' => '203.0.113.0/24',
+            ],
+        ];
+        $redirect = [
+            'enabled' => false,
+            'interfaces' => ['lan'],
+            'exempt_sources' => [],
+            'exempt_destinations' => [],
+        ];
+
+        try {
+            $paths = sinkholeBypassTestPaths($root);
+            sinkholeStubReset([
+                'aliases' => [
+                    'alias' => [
+                        [
+                            'name' => 'IP4_CENTRALSTATION',
+                            'type' => 'host',
+                            'address' => '192.0.2.40',
+                        ],
+                    ],
+                ],
+            ]);
+            $sinkholeStubInterfaces = ['lan' => 'LAN'];
+            $sinkholeStubInterfaceAddresses = ['lan' => ['ipv4' => '192.0.2.1']];
+            $sinkholeStubRealInterfaces = ['lan' => 'igc0'];
+            mkdir($paths->bypassListDirectory, 0700, true);
+            $listRows = [];
+
+            foreach ($lists as $identifier => $list) {
+                file_put_contents(
+                    $paths->bypassListFile($identifier),
+                    "I\t" . $list['network'] . "\n",
+                );
+                file_put_contents(
+                    $paths->bypassMetadataFile($identifier),
+                    json_encode(['url' => $list['url']]) . PHP_EOL,
+                );
+                $listRows[$identifier] = BypassConfiguration::normalizeListRow(
+                    $identifier,
+                    $list['descr'],
+                    $list['url'],
+                    true,
+                    $list['kind'],
+                );
+            }
+
+            $adapter = new PfSenseAdapter(
+                $paths,
+                new StateStore($paths->stateFile, $paths->statusFile),
+            );
+            $storage = pfsensePackageSinkholeBypassStorage(
+                BypassConfiguration::partition([], ['lan']),
+                $listRows,
+                [],
+                [
+                    'block_encrypted_dns' => true,
+                    'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                    'block_tor' => true,
+                ],
+            );
+            $adapter->saveBypassConfiguration($storage, $redirect);
+            $rules = $adapter->bypassAnchorText();
+            $clientTable = BypassRuleConfiguration::contextTableName('global', 'ipv4');
+            $dnsTable = BypassRuleConfiguration::contextTableName(
+                'global',
+                'ipv4',
+                'encrypted_dns_destinations',
+            );
+            $torTable = BypassRuleConfiguration::contextTableName(
+                'global',
+                'ipv4',
+                'destinations',
+            );
+
+            sinkholeTestAssertContains(
+                'table <' . $dnsTable . '> { 198.51.100.0/24 }',
+                $rules,
+                'Encrypted DNS provider addresses must load into their own table.',
+            );
+            sinkholeTestAssertContains(
+                'table <' . $torTable . '> { 203.0.113.0/24 }',
+                $rules,
+                'Tor relay addresses must stay out of the encrypted DNS table.',
+            );
+            sinkholeTestAssertContains(
+                'block return in quick inet proto { tcp udp } from <' . $clientTable . '> to <'
+                    . $dnsTable . '> port { 53 443 853 }' . PHP_EOL,
+                $rules,
+                'Encrypted DNS providers must be blocked only on TCP and UDP 53, 443 and 853.',
+            );
+            sinkholeTestAssertContains(
+                'block return in quick inet from <' . $clientTable . '> to <' . $torTable . '>' . PHP_EOL,
+                $rules,
+                'Tor relays must stay blocked on every port and protocol.',
+            );
+            sinkholeTestAssertSame(
+                0,
+                preg_match('/to <' . preg_quote($dnsTable, '/') . '>(?! port \{ 53 443 853 \})/', $rules),
+                'No rule may block the encrypted DNS table on other ports.',
+            );
+
+            $adapter->saveBypassConfiguration(
+                array_replace($storage, [
+                    'exempt_sources' => ['item' => ['IP4_CENTRALSTATION']],
+                ]),
+                $redirect,
+            );
+            $aliasRules = $adapter->bypassAnchorText();
+
+            sinkholeTestAssertSame(
+                1,
+                preg_match(
+                    '/^anchor "ctx_[a-f0-9]+_ipv4_encrypted_dns" in inet from <'
+                    . preg_quote($clientTable, '/')
+                    . '> to <'
+                    . preg_quote($dnsTable, '/')
+                    . '> \{\n'
+                    . '    anchor "aliases_1" in from ! <IP4_CENTRALSTATION> \{\n'
+                    . '        block return in quick proto \{ tcp udp \} from any to any port \{ 53 443 853 \}\n'
+                    . '    \}\n'
+                    . '\}$/m',
+                    $aliasRules,
+                ),
+                'Exemption nesting must keep the encrypted DNS port limit.',
+            );
+            sinkholeTestAssertSame(
+                1,
+                preg_match(
+                    '/^anchor "ctx_[a-f0-9]+_ipv4_providers" in inet from <'
+                    . preg_quote($clientTable, '/')
+                    . '> to <'
+                    . preg_quote($torTable, '/')
+                    . '> \{\n'
+                    . '    anchor "aliases_1" in from ! <IP4_CENTRALSTATION> \{\n'
+                    . '        block return in quick all\n'
+                    . '    \}\n'
+                    . '\}$/m',
+                    $aliasRules,
+                ),
+                'Exemption nesting must keep Tor relays blocked on every port.',
+            );
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'Encrypted DNS address blocking defaults to Strict and accepts only its three modes' => static function (): void {
+        $strict = BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT;
+        $dnsPorts = BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS;
+        $nameOnly = BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY;
+        $networkContext = 'network:' . str_repeat('a', 32);
+
+        sinkholeTestAssertSame(
+            ['strict', 'dns_ports', 'name_only'],
+            [$strict, $dnsPorts, $nameOnly],
+            'The stored mode values must stay stable for config.xml.',
+        );
+        sinkholeTestAssertSame(
+            [$strict, $dnsPorts, $nameOnly],
+            BypassConfiguration::ENCRYPTED_DNS_ADDRESS_MODES,
+            'Only the three modes may be accepted.',
+        );
+        sinkholeTestAssertSame(
+            $strict,
+            BypassConfiguration::partition([], ['lan'])['encrypted_dns_addresses'],
+            'A fresh install must use Strict.',
+        );
+
+        $upgraded = BypassConfiguration::partition(['block_encrypted_dns' => 'on'], ['lan']);
+        sinkholeTestAssertSame($strict, $upgraded['encrypted_dns_addresses'], 'An upgrade with no saved mode must use Strict.');
+        sinkholeTestAssertSame([], $upgraded['invalid_values'], 'A missing mode is not a repair problem.');
+        sinkholeTestAssertSame(true, $upgraded['firewall_enabled'], 'Strict must enable firewall rules.');
+        sinkholeTestAssertSame(true, $upgraded['dns_enabled'], 'Strict must enable DNS rules.');
+
+        $dnsPortsPartitioned = BypassConfiguration::partition(
+            ['block_encrypted_dns' => 'on', 'encrypted_dns_addresses' => $dnsPorts],
+            ['lan'],
+        );
+        sinkholeTestAssertSame(true, $dnsPortsPartitioned['firewall_enabled'], 'DNS ports only must enable firewall rules.');
+        sinkholeTestAssertSame(true, $dnsPortsPartitioned['dns_enabled'], 'DNS ports only must enable DNS rules.');
+
+        $nameOnlyPartitioned = BypassConfiguration::partition(
+            ['block_encrypted_dns' => 'on', 'encrypted_dns_addresses' => $nameOnly],
+            ['lan'],
+        );
+        sinkholeTestAssertSame(false, $nameOnlyPartitioned['firewall_enabled'], 'Name only with Providers alone must not enable firewall rules.');
+        sinkholeTestAssertSame(true, $nameOnlyPartitioned['dns_enabled'], 'Name only with Providers alone must keep DNS rules enabled.');
+        sinkholeTestAssertSame(true, $nameOnlyPartitioned['enabled'], 'Name only with Providers alone must remain enabled.');
+
+        foreach (['bogus', 'STRICT', '', 1, ['name_only'], null] as $invalidMode) {
+            $partitioned = BypassConfiguration::partition(
+                ['block_encrypted_dns' => 'on', 'encrypted_dns_addresses' => $invalidMode],
+                ['lan'],
+            );
+            sinkholeTestAssertSame($strict, $partitioned['encrypted_dns_addresses'], 'An invalid saved mode must fall back to Strict.');
+            sinkholeTestAssertSame([], $partitioned['invalid_values'], 'An invalid saved mode must not turn the protections off.');
+            sinkholeTestAssertSame(true, $partitioned['firewall_enabled'], 'Providers must stay on with an invalid saved mode.');
+            sinkholeTestAssertSame(
+                $strict,
+                BypassConfiguration::encryptedDnsAddressMode($invalidMode),
+                'The shared whitelist must map every invalid value to Strict.',
+            );
+        }
+
+        foreach ([$networkContext, 'global'] as $context) {
+            sinkholeTestAssertSame(
+                true,
+                in_array('encrypted_dns_addresses', BypassConfiguration::fieldsForContext($context), true),
+                'Every context must expose the mode: ' . $context,
+            );
+        }
+
+        sinkholeStubReset(['installedpackages' => ['sinkhole' => [
+            'redirect' => ['interfaces' => ['item' => ['lan']]],
+            'bypass' => sinkholeBypassTestStorage(),
+        ]]]);
+
+        foreach ([$strict, $dnsPorts, $nameOnly] as $mode) {
+            $submission = BypassConfiguration::submitContext(
+                'global',
+                ['block_encrypted_dns' => 'yes', 'encrypted_dns_addresses' => $mode, 'bypass_interfaces' => ['lan']],
+                ['lan' => 'LAN'],
+            );
+            sinkholeTestAssertSame([], $submission['errors'], 'A valid mode must save without errors: ' . $mode);
+            BypassConfiguration::storeContext('global', $submission['settings']);
+            sinkholeTestAssertSame(
+                $mode,
+                config_get_path(BypassConfiguration::SECTION_PATH . '/encrypted_dns_addresses'),
+                'Global must store the mode in config.xml: ' . $mode,
+            );
+            sinkholeTestAssertSame(
+                $mode,
+                BypassConfiguration::forContext(config_get_path(BypassConfiguration::SECTION_PATH, []), [], 'global')['encrypted_dns_addresses'],
+                'Global must reload the stored mode: ' . $mode,
+            );
+            sinkholeTestAssertSame(
+                $mode,
+                pfsensePackageSinkholeBypassStorage(
+                    BypassConfiguration::partition([], ['lan']),
+                    [],
+                    [],
+                    $submission['settings'],
+                )['encrypted_dns_addresses'],
+                'The Global save path must keep the mode: ' . $mode,
+            );
+
+            $contextSubmission = BypassConfiguration::submitContext(
+                $networkContext,
+                ['enabled' => 'yes', 'block_encrypted_dns' => 'yes', 'encrypted_dns_addresses' => $mode],
+                [],
+                [],
+                [],
+            );
+            sinkholeTestAssertSame([], $contextSubmission['errors'], 'A valid network mode must save: ' . $mode);
+            BypassConfiguration::storeContext($networkContext, $contextSubmission['settings']);
+            $rows = config_get_path(BypassConfiguration::CONTEXTS_PATH, []);
+            sinkholeTestAssertSame($mode, $rows[0]['encrypted_dns_addresses'], 'A network row must store its own mode: ' . $mode);
+            sinkholeTestAssertSame(
+                $mode,
+                BypassConfiguration::forContext(config_get_path(BypassConfiguration::SECTION_PATH, []), $rows, $networkContext)['encrypted_dns_addresses'],
+                'A network row must reload its own mode: ' . $mode,
+            );
+        }
+
+        foreach (['bogus', ['name_only'], "name_only\n"] as $tamperedMode) {
+            $tampered = BypassConfiguration::submitContext(
+                'global',
+                ['block_encrypted_dns' => 'yes', 'encrypted_dns_addresses' => $tamperedMode, 'bypass_interfaces' => ['lan']],
+                ['lan' => 'LAN'],
+            );
+            sinkholeTestAssertSame($strict, $tampered['settings']['encrypted_dns_addresses'], 'A tampered submission must save Strict.');
+            sinkholeTestAssertSame(
+                $strict,
+                pfsensePackageSinkholeBypassStorage(
+                    BypassConfiguration::partition([], ['lan']),
+                    [],
+                    [],
+                    ['encrypted_dns_addresses' => $tamperedMode],
+                )['encrypted_dns_addresses'],
+                'The Global save path must write only a whitelisted mode.',
+            );
+        }
+
+        $omitted = BypassConfiguration::submitContext(
+            'global',
+            ['block_encrypted_dns' => 'yes', 'bypass_interfaces' => ['lan']],
+            ['lan' => 'LAN'],
+        );
+        sinkholeTestAssertSame($strict, $omitted['settings']['encrypted_dns_addresses'], 'A submission without the field must save Strict.');
+
+        $legacyRow = [
+            'context' => $networkContext,
+            'enabled' => 'on',
+            'block_encrypted_dns' => 'on',
+            'lists' => ['item' => []],
+        ];
+        sinkholeTestAssertSame(
+            $strict,
+            BypassConfiguration::forContext(config_get_path(BypassConfiguration::SECTION_PATH, []), [$legacyRow], $networkContext)['encrypted_dns_addresses'],
+            'A network row saved before the setting existed must use Strict.',
+        );
+    },
+    'Encrypted DNS address blocking modes shape the firewall rules' => static function (): void {
+        $root = sinkholeTestTemporaryDirectory();
+        $clientTable = BypassRuleConfiguration::contextTableName('global', 'ipv4');
+        $allPortsTable = BypassRuleConfiguration::contextTableName('global', 'ipv4', 'destinations');
+        $dnsPortsTable = BypassRuleConfiguration::contextTableName('global', 'ipv4', 'encrypted_dns_destinations');
+        $allPortsRule = 'block return in quick inet from <' . $clientTable . '> to <' . $allPortsTable . '>' . PHP_EOL;
+        $dnsPortsRule = 'block return in quick inet proto { tcp udp } from <' . $clientTable . '> to <'
+            . $dnsPortsTable . '> port { 53 443 853 }' . PHP_EOL;
+        $exemptions = [
+            'exempt_sources' => ['item' => ['IP4_CENTRALSTATION']],
+            'exempt_destinations' => ['item' => ['198.51.100.7', 'example_site']],
+        ];
+
+        $countedTable = static function () use ($root): string {
+            $paths = sinkholeBypassTestPaths($root);
+            $adapter = new PfSenseAdapter($paths, new StateStore($paths->stateFile, $paths->statusFile));
+            $adapter->refreshBypassTables($adapter->getBypassConfiguration());
+
+            return (string) file_get_contents($paths->bypassTableIpv4File);
+        };
+
+        try {
+            $strictRules = sinkholeBypassTestEncryptedDnsRules($root, [
+                'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT,
+            ]);
+
+            sinkholeTestAssertContains(
+                'table <' . $allPortsTable . '> { 198.51.100.0/24 203.0.113.0/24 }',
+                $strictRules,
+                'Strict must load encrypted DNS addresses beside Tor relays, as before the setting existed.',
+            );
+            sinkholeTestAssertContains($allPortsRule, $strictRules, 'Strict must block encrypted DNS addresses on every port and protocol.');
+            sinkholeTestAssertContains('198.51.100.0/24', $countedTable(), 'Strict must count encrypted DNS addresses as loaded.');
+            sinkholeTestAssertSame(false, str_contains($strictRules, '<' . $dnsPortsTable . '>'), 'Strict must not use the DNS-ports table.');
+            sinkholeTestAssertSame(false, str_contains($strictRules, 'port { 53 443 853 }'), 'Strict must not limit addresses to DNS ports.');
+            sinkholeTestAssertSame(
+                $strictRules,
+                sinkholeBypassTestEncryptedDnsRules($root),
+                'A Global section with no saved mode must load exactly the Strict rules.',
+            );
+            sinkholeTestAssertSame(
+                $strictRules,
+                sinkholeBypassTestEncryptedDnsRules($root, ['encrypted_dns_addresses' => 'every_port']),
+                'An invalid saved mode must load exactly the Strict rules.',
+            );
+
+            $dnsPortsRules = sinkholeBypassTestEncryptedDnsRules($root, [
+                'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+            ]);
+            sinkholeTestAssertContains('table <' . $dnsPortsTable . '> { 198.51.100.0/24 }', $dnsPortsRules, 'DNS ports only must load its own table.');
+            sinkholeTestAssertContains('table <' . $allPortsTable . '> { 203.0.113.0/24 }', $dnsPortsRules, 'Tor must stay in the every-port table.');
+            sinkholeTestAssertContains($dnsPortsRule, $dnsPortsRules, 'DNS ports only must block TCP and UDP 53, 443, and 853.');
+            sinkholeTestAssertContains($allPortsRule, $dnsPortsRules, 'Tor must stay blocked on every port in DNS ports only.');
+            sinkholeTestAssertContains('198.51.100.0/24', $countedTable(), 'DNS ports only must count encrypted DNS addresses as loaded.');
+
+            $nameOnlyRules = sinkholeBypassTestEncryptedDnsRules($root, [
+                'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+            ]);
+            sinkholeTestAssertSame(false, str_contains($nameOnlyRules, '198.51.100.'), 'Name only must load no encrypted DNS address into any table.');
+            sinkholeTestAssertSame(false, str_contains($nameOnlyRules, '<' . $dnsPortsTable . '>'), 'Name only must not use the DNS-ports table.');
+            sinkholeTestAssertContains('table <' . $allPortsTable . '> { 203.0.113.0/24 }', $nameOnlyRules, 'Tor must stay loaded in Name only.');
+            sinkholeTestAssertContains($allPortsRule, $nameOnlyRules, 'Tor must stay blocked on every port in Name only.');
+
+            $nameOnlyCount = $countedTable();
+            sinkholeTestAssertSame(false, str_contains($nameOnlyCount, '198.51.100.'), 'Name only must not count encrypted DNS addresses as loaded.');
+            sinkholeTestAssertContains('203.0.113.0/24', $nameOnlyCount, 'Tor addresses must still be counted in Name only.');
+            sinkholeTestAssertSame(
+                '',
+                sinkholeBypassTestEncryptedDnsRules($root, [
+                    'block_tor' => '',
+                    'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+                ]),
+                'Name only with Providers alone must load no firewall rule.',
+            );
+            $nameOnlyPaths = sinkholeBypassTestPaths($root);
+            $nameOnlyAdapter = new PfSenseAdapter($nameOnlyPaths, new StateStore($nameOnlyPaths->stateFile, $nameOnlyPaths->statusFile));
+            sinkholeTestAssertSame(
+                '',
+                $nameOnlyAdapter->bypassRuleText(),
+                'Name only with Providers alone must not register a pfearly anchor hook.',
+            );
+
+            $vpnListId = str_repeat('f', 32);
+            file_put_contents($nameOnlyPaths->bypassListFile($vpnListId), "I\t198.18.0.0/24\n");
+            file_put_contents(
+                $nameOnlyPaths->bypassMetadataFile($vpnListId),
+                json_encode(['url' => 'https://example.test/vpn.txt']) . PHP_EOL,
+            );
+            $vpnListRow = [
+                'id' => $vpnListId,
+                'descr' => 'Invented VPN list',
+                'url' => 'https://example.test/vpn.txt',
+                'enabled' => 'on',
+                'kind' => BypassConfiguration::KIND_VPN,
+            ];
+            $existingLists = config_get_path(BypassConfiguration::SECTION_PATH . '/lists/item', []);
+            $existingLists[] = $vpnListRow;
+            config_set_path(BypassConfiguration::SECTION_PATH . '/lists/item', $existingLists);
+            config_set_path(BypassConfiguration::SECTION_PATH . '/block_vpn', 'on');
+            config_set_path(BypassConfiguration::SECTION_PATH . '/block_tor', '');
+
+            foreach ([
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+            ] as $mode) {
+                config_set_path(BypassConfiguration::SECTION_PATH . '/encrypted_dns_addresses', $mode);
+
+                $vpnRules = $nameOnlyAdapter->bypassAnchorText();
+                sinkholeTestAssertContains(
+                    'table <' . $allPortsTable . '> { 198.18.0.0/24 }',
+                    $vpnRules,
+                    'VPN addresses must stay in the every-port table in ' . $mode . '.',
+                );
+                sinkholeTestAssertContains(
+                    $allPortsRule,
+                    $vpnRules,
+                    'VPN addresses must stay blocked on every port in ' . $mode . '.',
+                );
+            }
+
+            foreach ([
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT,
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+            ] as $mode) {
+                $rules = sinkholeBypassTestEncryptedDnsRules($root, array_replace($exemptions, [
+                    'encrypted_dns_addresses' => $mode,
+                ]));
+
+                sinkholeTestAssertSame(
+                    0,
+                    preg_match('/(?:\{ | )198\.51\.100\.(?:7(?:\/32)?|0\/24)(?: |$)/m', $rules),
+                    'A literal exempt destination must be subtracted in ' . $mode . '.',
+                );
+                $aliasLevel = '    anchor "aliases_1" in from ! <IP4_CENTRALSTATION> to ! <example_site> \\{\\n';
+                sinkholeTestAssertSame(
+                    1,
+                    preg_match(
+                        '/^anchor "ctx_[a-f0-9]+_ipv4_providers" in inet from <' . preg_quote($clientTable, '/')
+                        . '> to <' . preg_quote($allPortsTable, '/') . '> \\{\\n'
+                        . $aliasLevel
+                        . '        block return in quick all\\n/m',
+                        $rules,
+                    ),
+                    'Every-port blocks must keep both alias exemptions in ' . $mode . '.',
+                );
+                sinkholeTestAssertSame(
+                    ($mode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS) ? 1 : 0,
+                    preg_match(
+                        '/^anchor "ctx_[a-f0-9]+_ipv4_encrypted_dns" in inet from <' . preg_quote($clientTable, '/')
+                        . '> to <' . preg_quote($dnsPortsTable, '/') . '> \\{\\n'
+                        . $aliasLevel
+                        . '        block return in quick proto \\{ tcp udp \\} from any to any port \\{ 53 443 853 \\}\\n/m',
+                        $rules,
+                    ),
+                    'Only DNS ports only may add the DNS-port chain, with both alias exemptions, in ' . $mode . '.',
+                );
+                sinkholeTestAssertContains('block return in quick all' . PHP_EOL, $rules, 'Every-port blocks must remain in ' . $mode . '.');
+
+                if ($mode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY) {
+                    sinkholeTestAssertSame(false, str_contains($rules, '198.51.100.'), 'Name only must stay address-free with exemptions.');
+                } else {
+                    sinkholeTestAssertContains('198.51.100.128/25', $rules, 'The rest of the provider network must stay blocked in ' . $mode . '.');
+                }
+
+                sinkholeTestAssertSame(
+                    $mode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                    str_contains($rules, 'block return in quick proto { tcp udp } from any to any port { 53 443 853 }'),
+                    'Only DNS ports only may nest a DNS-port block in ' . $mode . '.',
+                );
+            }
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'Network and device contexts keep their own encrypted DNS address mode' => static function (): void {
+        global $sinkholeStubInterfaceAddresses;
+        global $sinkholeStubInterfaces;
+        global $sinkholeStubRealInterfaces;
+
+        $root = sinkholeTestTemporaryDirectory();
+        $listIdentifier = str_repeat('c', 32);
+        $networkIdentifier = str_repeat('a', 32);
+        $deviceIdentifier = str_repeat('d', 32);
+        $networkContext = 'network:' . $networkIdentifier;
+        $deviceContext = 'device:' . $deviceIdentifier;
+        $url = 'https://example.test/encrypted-dns.txt';
+
+        try {
+            $paths = sinkholeBypassTestPaths($root);
+            mkdir($paths->bypassListDirectory, 0700, true);
+            file_put_contents($paths->bypassListFile($listIdentifier), "I\t198.51.100.0/24\n");
+            file_put_contents($paths->bypassMetadataFile($listIdentifier), json_encode(['url' => $url]) . PHP_EOL);
+            mkdir(dirname($paths->runtimeClientMapFile), 0700, true);
+            file_put_contents($paths->runtimeClientMapFile, json_encode([
+                'schema_version' => 2,
+                'networks' => [[
+                    'id' => $networkIdentifier,
+                    'cidrs' => ['192.0.2.0/24'],
+                ]],
+                'interfaces' => [[
+                    'name' => 'lan',
+                    'cidrs' => ['192.0.2.0/24'],
+                ]],
+                'devices' => ['192.0.2.10' => $deviceIdentifier],
+            ], JSON_THROW_ON_ERROR));
+
+            foreach ([
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY,
+            ] as $networkMode) {
+                sinkholeStubReset(['installedpackages' => ['sinkhole' => [
+                    'redirect' => ['interfaces' => ['item' => ['lan']]],
+                    'bypass' => sinkholeBypassTestStorage([[
+                        'id' => $listIdentifier,
+                        'descr' => 'Invented encrypted DNS list',
+                        'url' => $url,
+                        'enabled' => 'on',
+                        'kind' => BypassConfiguration::KIND_ENCRYPTED_DNS,
+                    ]], ['block_encrypted_dns' => 'on']),
+                    'networks' => ['item' => [[
+                        'id' => $networkIdentifier,
+                        'interface' => 'lan',
+                        'lists' => ['item' => []],
+                        'allowed_domains' => ['item' => []],
+                        'enabled' => 'on',
+                    ]]],
+                    'devices' => ['item' => [[
+                        'id' => $deviceIdentifier,
+                        'descr' => 'Invented device',
+                        'identifiers' => ['item' => [[
+                            'type' => 'ip',
+                            'value' => '192.0.2.10',
+                            'interface' => '',
+                        ]]],
+                        'lists' => ['item' => []],
+                        'allowed_domains' => ['item' => []],
+                        'enabled' => 'on',
+                    ]]],
+                    'bypass_contexts' => ['item' => [
+                        [
+                            'context' => $networkContext,
+                            'enabled' => 'on',
+                            'block_encrypted_dns' => 'on',
+                            'encrypted_dns_addresses' => $networkMode,
+                            'lists' => ['item' => [$listIdentifier]],
+                        ],
+                        [
+                            // Saved before the setting existed, so it must behave as Strict.
+                            'context' => $deviceContext,
+                            'enabled' => 'on',
+                            'block_encrypted_dns' => 'on',
+                            'lists' => ['item' => [$listIdentifier]],
+                        ],
+                    ]],
+                ]]]);
+                $sinkholeStubInterfaces = ['lan' => 'LAN'];
+                $sinkholeStubInterfaceAddresses = ['lan' => ['ipv4' => '192.0.2.1', 'ipv4_prefix' => 24]];
+                $sinkholeStubRealInterfaces = ['lan' => 'igc0'];
+                $rules = (new PfSenseAdapter(
+                    $paths,
+                    new StateStore($paths->stateFile, $paths->statusFile),
+                ))->bypassAnchorText();
+                $networkClients = BypassRuleConfiguration::contextTableName($networkContext, 'ipv4');
+                $networkAllPorts = BypassRuleConfiguration::contextTableName($networkContext, 'ipv4', 'destinations');
+                $networkDnsPorts = BypassRuleConfiguration::contextTableName($networkContext, 'ipv4', 'encrypted_dns_destinations');
+                $deviceClients = BypassRuleConfiguration::contextTableName($deviceContext, 'ipv4');
+                $deviceAllPorts = BypassRuleConfiguration::contextTableName($deviceContext, 'ipv4', 'destinations');
+
+                sinkholeTestAssertContains(
+                    'block return in quick inet from <' . $deviceClients . '> to <' . $deviceAllPorts . '>' . PHP_EOL,
+                    $rules,
+                    'A device row with no saved mode must block on every port beside a ' . $networkMode . ' network.',
+                );
+                sinkholeTestAssertSame(
+                    false,
+                    str_contains($rules, '<' . $networkAllPorts . '>'),
+                    'A ' . $networkMode . ' network must not block encrypted DNS addresses on every port.',
+                );
+                sinkholeTestAssertSame(
+                    $networkMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                    str_contains(
+                        $rules,
+                        'block return in quick inet proto { tcp udp } from <' . $networkClients . '> to <'
+                            . $networkDnsPorts . '> port { 53 443 853 }' . PHP_EOL,
+                    ),
+                    'Only a DNS ports only network may block on the DNS ports.',
+                );
+                sinkholeTestAssertSame(
+                    $networkMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS,
+                    str_contains($rules, 'table <' . $networkDnsPorts . '> { 198.51.100.0/24 }'),
+                    'Only a DNS ports only network may load its own encrypted DNS table.',
+                );
+            }
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'Counted Bypass addresses skip encrypted DNS lists used only by Name only contexts' => static function (): void {
+        $identifier = str_repeat('c', 32);
+        $context = static fn (string $mode): array => [
+            'enabled' => true,
+            'invalid_values' => [],
+            'block_encrypted_dns' => true,
+            'block_tor' => true,
+            'encrypted_dns_addresses' => $mode,
+            'selected_lists' => [$identifier],
+        ];
+        $configuration = static fn (string $globalMode, string $networkMode): array => array_replace(
+            $context($globalMode),
+            [
+                'global_enabled' => true,
+                'contexts' => ['network:' . str_repeat('a', 32) => $context($networkMode)],
+            ],
+        );
+        $strict = BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT;
+        $nameOnly = BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY;
+        $dnsKind = BypassConfiguration::KIND_ENCRYPTED_DNS;
+
+        sinkholeTestAssertSame(
+            true,
+            BypassConfiguration::sourceAddressesUsedAnywhere($configuration($nameOnly, $strict), $identifier, $dnsKind),
+            'A Strict network must count addresses even when Global is Name only.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            BypassConfiguration::sourceAddressesUsedAnywhere($configuration($strict, $nameOnly), $identifier, $dnsKind),
+            'A Strict Global must count addresses even when a network is Name only.',
+        );
+        sinkholeTestAssertSame(
+            false,
+            BypassConfiguration::sourceAddressesUsedAnywhere($configuration($nameOnly, $nameOnly), $identifier, $dnsKind),
+            'Addresses must not be counted when every context is Name only.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            BypassConfiguration::sourceUsedAnywhere($configuration($nameOnly, $nameOnly), $identifier, $dnsKind),
+            'Name only must keep the list in use for DNS name blocking.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            BypassConfiguration::sourceAddressesUsedAnywhere(
+                $configuration($nameOnly, $nameOnly),
+                $identifier,
+                BypassConfiguration::KIND_TOR,
+            ),
+            'Name only must not affect Tor lists.',
+        );
+    },
     'Bypass pages classes privileges and translations are packaged' => static function (): void {
         $workspace = dirname(__DIR__);
         $plist = (string) file_get_contents($workspace . '/port/pkg-plist');
@@ -3099,6 +3857,22 @@ RULES;
             'revision_saved_bypass',
         ] as $key) {
             sinkholeTestAssertTrue(isset($catalogs['en_US'][$key]), 'The English Bypass catalog key must exist: ' . $key);
+        }
+
+        foreach ($catalogs as $locale => $catalog) {
+            foreach ([
+                'encrypted_dns_addresses',
+                'encrypted_dns_addresses_help',
+                'encrypted_dns_addresses_strict',
+                'encrypted_dns_addresses_dns_ports',
+                'encrypted_dns_addresses_name_only',
+                'bxpage_protection_mode',
+            ] as $key) {
+                sinkholeTestAssertTrue(
+                    is_string($catalog[$key] ?? null) && $catalog[$key] !== '',
+                    'Every catalog must translate the address blocking setting: ' . $locale . ' ' . $key,
+                );
+            }
         }
 
         sinkholeTestAssertContains(

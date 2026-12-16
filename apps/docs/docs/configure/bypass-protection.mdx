@@ -24,7 +24,7 @@ Open **Firewall → Sinkhole → Bypass** and select **Apply to** interfaces bef
 
 Network and device matching uses those interfaces' current subnets, just like other Sinkhole contexts. A client outside the selected subnets receives no Bypass DNS answer.
 
-<img src={bypassProtection} alt="Bypass tab for Global showing LAN selected, plain-DNS redirect off, three demo Bypass Lists selected, encrypted-DNS and tunnel protections on, Discovery set to Answer with no records, and one demo exempt source and exempt destination" width={1024} height={1677} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="Bypass tab for Global showing LAN selected, plain-DNS redirect off, three demo Bypass Lists selected, encrypted-DNS and tunnel protections on, Discovery set to Answer with no records, and one demo exempt source and exempt destination" width={1024} height={1806} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Set Protections per Network and Device \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global and each network or device hold:
 
 A network or device without settings of its own shows one line, such as "Not set for this network; Global applies.", above an empty form. A device names its network there when that network has settings of its own that are turned on. A network or device whose settings are turned off shows "Turned off; Global applies." instead, naming the same broader settings. Saving the form creates the settings, and **Remove settings for this network** or **Remove settings for this device** deletes them so the broader settings apply again. Deleting a network or device on the Clients tab deletes its settings too.
 
-**All** lists Global and every network and device with settings of its own, with the protections that are on. Select a row to edit it.
+**All** lists Global and every network and device with settings of its own, with the protections that are on. When **Address Blocking** isn't **Block every port**, **Providers** shows the choice, such as "Providers (Block DNS ports only)".
+
+Select a row to edit it.
 
 If you upgrade from a Sinkhole release whose Bypass settings were Global only, those settings stay in Global and are copied into every network and device. Each copy is independent. A copy is turned on only when the network's interface, or an interface of one of the device's identifiers, was selected in **Apply to**; every other copy is saved turned off, so the upgrade filters no client that wasn't filtered before.
 
@@ -86,11 +88,27 @@ The redirect rules load whenever Sinkhole is enabled on the General tab and the 
 The encrypted-DNS settings are independent:
 
 - **TLS and QUIC** blocks TCP and UDP port 853 to every destination except the firewall.
-- **Providers** blocks names and addresses from the selected, enabled Bypass Lists whose kind is **Encrypted DNS**.
+- **Providers** blocks names from the selected, enabled Bypass Lists whose kind is **Encrypted DNS** and, depending on **Address Blocking**, their addresses.
 - **Firefox** answers `use-application-dns.net` and its subdomains with `NXDOMAIN`, which turns off Firefox's automatic DNS over HTTPS selection.
 - **Private Relay** answers `mask.icloud.com` and `mask-h2.icloud.com` with `NXDOMAIN`, which tells compatible Apple devices that Private Relay isn't available on this network.
 
-Provider-list names are blocked in DNS. IPv4 addresses, IPv6 addresses, and CIDRs from the same lists are blocked on every port and protocol in the independent `sinkhole/bypass` firewall anchor. Sinkhole removes the firewall's interface addresses, gateway addresses, and DNS server addresses—including ones learned from DHCP or PPP—from those tables before loading them.
+Provider-list names are always blocked in DNS. **Address Blocking**, right under **Providers**, chooses what happens to the IPv4 addresses, IPv6 addresses, and CIDRs from the same lists in the independent `sinkhole/bypass` firewall anchor:
+
+| Choice                         | Blocks addresses on                | Trade-off                                                                                                          |
+|--------------------------------|------------------------------------|--------------------------------------------------------------------------------------------------------------------|
+| **Block every port** (default) | Every port and protocol            | Websites that share an address with a listed provider stop loading too.                                            |
+| **Block DNS ports only**       | TCP and UDP `53`, `443`, and `853` | Those websites still break over HTTPS on `443`. A provider that also answers on other ports stays reachable there. |
+| **Block names only**           | No ports                           | No website breaks, but a device set up to use a provider's address directly can still use encrypted DNS.           |
+
+Port `53` carries plain DNS, `443` carries DNS over HTTPS, and `853` carries DNS over TLS and DNS over QUIC. With **Block names only**, the addresses aren't loaded into any firewall table.
+
+New installs and upgrades start on **Block every port**, which blocks the same way earlier releases did. Global and each network or device have their own choice.
+
+Many providers share addresses with unrelated websites on the same content delivery network. It's recommended to keep **Block every port** and [exempt a website by name](#exempt-a-website-by-name) when one stops loading.
+
+Switch to **Block DNS ports only** when something other than a website, such as an app or a game on another port, stops working because it shares an address with a listed provider. Websites over HTTPS on `443` still need an exemption. Keep **Block names only** for cases where it's acceptable that devices can still reach a provider by its address.
+
+Sinkhole removes the firewall's interface addresses, gateway addresses, and DNS server addresses—including ones learned from DHCP or PPP—from those tables before loading them.
 
 Every firewall block on the Bypass tab rejects the connection instead of dropping it, like pfSense's **Reject** action: TCP gets a reset and UDP gets an ICMP unreachable. A blocked client fails right away and falls back to the firewall's resolver instead of waiting for a timeout.
 
@@ -125,7 +143,9 @@ Turning Discovery off or removing Sinkhole removes the zone line. The same block
 - **VPN → Block listed VPN providers** applies the selected, enabled Bypass Lists of kind **VPN**.
 - **VPN → Block standard VPN ports** blocks TCP and UDP `1194`, UDP `51820`, UDP `500` and `4500`, and ESP to every destination except the firewall.
 
-Tor and VPN list names and addresses use the same DNS and firewall behavior as encrypted-DNS provider lists. These controls reduce common alternate paths, but they don't identify every encrypted or custom tunnel.
+Tor and VPN list names are blocked in DNS like encrypted-DNS provider names. Their addresses are always blocked on every port and protocol, whatever **Address Blocking** is set to, because Tor relays and VPN servers don't use fixed ports.
+
+These controls reduce common alternate paths, but they don't identify every encrypted or custom tunnel.
 
 ## Exempt Devices and Servers from the Blocks \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -140,12 +160,28 @@ Exemptions cover only the firewall blocks. Provider, Tor, and VPN names from Byp
 
 If a saved block exemption becomes invalid, such as an alias that was renamed or deleted, Sinkhole keeps every block in place with no exemptions, writes one system log entry, and shows the value under **Invalid Saved Values** until it's fixed or removed.
 
+## Exempt a Website by Name \{#exempt-a-website-by-name}
+
+Encrypted-DNS providers often share addresses with unrelated websites on the same content delivery network. With **Address Blocking** on **Block every port**, a website on a listed address stops loading; on **Block DNS ports only**, it stops loading over HTTPS on port `443`.
+
+**Block names only** blocks no addresses, so it needs no exemption. To let one website through by name:
+
+1. Open **Firewall → Aliases → IP** and add an alias of type **Host(s)**, such as `example_site` with the host `www.example.com`. pfSense looks up the name and refreshes the alias when its addresses change.
+2. Open **Firewall → Sinkhole → Bypass**, add the alias name to **Block Exemptions → Exempt Destinations**, and save. Add it in each context that blocks the website: Global, a network, or a device.
+
+A pass rule on the interface's **Rules** tab doesn't help, because Sinkhole's Bypass blocks run before your interface rules and stop the connection on the first match. An exempt destination makes the connection skip the Bypass blocks and continue to your own rules.
+
+The exemption covers every address the website's name returns, and it lifts every Bypass firewall block for those addresses: **TLS and QUIC**, **Providers**, **Tor**, and both **VPN** blocks. Any encrypted-DNS provider on the same addresses is exempted with it, which is the trade-off for reaching the website.
+
+- Whoever controls the name's DNS controls which addresses are exempted, so it's recommended to use only names you trust.
+- If the website's name is itself on an **Encrypted DNS** list, DNS still blocks it, so also add the name to **Allowed Domains**. Add the website's exact name, such as `www.example.com`, because an **Allowed Domains** entry also allows every subdomain.
+
 ## Manage Bypass Lists \{#manage-bypass-lists}
 
 Bypass List sources are added, edited, enabled, and deleted on [Lists → Bypass](/docs/configure/lists#add-bypass-lists), which also has **Add from Catalog** and a **Used By** count for each list. The Bypass tab only chooses which enabled lists each context uses. An enabled Bypass List joins scheduled updates only while its matching **Providers**, **Tor**, or **VPN** protection is on.
 
 ## Verify the Active State \{#verify-the-active-state}
 
-After saving, open **Status → Bypass** and confirm each intended protection is `On`, the selected interfaces are correct, and **Discovery Zone** is `Present` when Discovery is on. Confirm **Firewall Rules Loaded** and **Firewall Rules Current** are `Yes` for firewall protections. The Bypass Lists table shows the saved entry count and last fetch.
+After saving, open **Status → Bypass** and confirm each intended protection is `On`, **Address Blocking** shows the intended choice, the selected interfaces are correct, and **Discovery Zone** is `Present` when Discovery is on. Confirm **Firewall Rules Loaded** and **Firewall Rules Current** are `Yes` for firewall protections. The Bypass Lists table shows the saved entry count and last fetch.
 
 The plain-DNS redirect retains its existing two-observation minute reconciliation after Resolver listener changes. The `sinkhole/bypass` anchor is loaded independently of `sinkhole/ip`, so disabling either feature doesn't disturb the other.

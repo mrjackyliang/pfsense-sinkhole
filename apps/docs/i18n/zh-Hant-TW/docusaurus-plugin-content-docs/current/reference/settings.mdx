@@ -118,23 +118,24 @@ Lists 可在 **DNS**、**Bypass** 和 **IP** 類型之間切換。上表為 DNS 
 
 ## Bypass 保護 \{#bypass-protection}
 
-| 字段                                     | 預設值   | 說明                                                    |
-|----------------------------------------|-------|-------------------------------------------------------|
-| Apply to                               | Empty | 所有 Bypass 保護共用的面向用戶端到達介面。                             |
-| Redirect                               | Off   | 將選定介面上的普通 UDP 和 TCP 端口 53 流量傳送到防火牆。                   |
-| Exempt Sources                         | Empty | 每行一個繞過普通 DNS 重定向的 IPv4 或 IPv6 地址、CIDR 網路或現有主機/網路別名。   |
-| Exempt Destinations                    | Empty | 每行一個繞過普通 DNS 重定向的目標 IP 地址、CIDR 或別名。                   |
-| Bypass Lists                           | Empty | 此情境使用的已啟用 Bypass Lists；來源本身在 Lists 中管理。               |
-| TLS and QUIC                           | Off   | 阻止前往防火牆以外目標的 TCP 和 UDP 端口 853 流量。                     |
-| Providers                              | Off   | 阻止已選取的 **Encrypted DNS** Bypass Lists 中的名稱和地址。        |
-| Firefox                                | Off   | 對 Firefox 的自動 DNS-over-HTTPS 金絲雀名稱及其子網域傳回 `NXDOMAIN`。 |
-| Private Relay                          | Off   | 對 Apple 的兩個 Private Relay 可用性名稱傳回 `NXDOMAIN`。         |
-| Discovery                              | Off   | 保持 DDR 不變、公告防火牆的 DNS over TLS，或傳回不含記錄的 `NOERROR` 回應。  |
-| Tor                                    | Off   | 阻止已選取的 **Tor** Bypass Lists 中的名稱和地址。                  |
-| VPN (Block listed VPN providers)       | Off   | 阻止已選取的 **VPN** Bypass Lists 中的名稱和地址。                  |
-| VPN (Block standard VPN ports)         | Off   | 阻止前往防火牆以外目標的 OpenVPN、WireGuard、IPsec UDP 端口和 ESP。     |
-| Block Exemptions → Exempt Sources      | Empty | 每行一個 IP 地址、CIDR 或別名，其流量略過所有 Bypass 防火牆阻止。             |
-| Block Exemptions → Exempt Destinations | Empty | 每行一個目標 IP 地址、CIDR 或別名，任何 Bypass 防火牆阻止都不會攔下它。          |
+| 字段                                     | 預設值              | 說明                                                                                     |
+|----------------------------------------|------------------|----------------------------------------------------------------------------------------|
+| Apply to                               | Empty            | 所有 Bypass 保護共用的面向用戶端到達介面。                                                              |
+| Redirect                               | Off              | 將選定介面上的普通 UDP 和 TCP 端口 53 流量傳送到防火牆。                                                    |
+| Exempt Sources                         | Empty            | 每行一個繞過普通 DNS 重定向的 IPv4 或 IPv6 地址、CIDR 網路或現有主機/網路別名。                                    |
+| Exempt Destinations                    | Empty            | 每行一個繞過普通 DNS 重定向的目標 IP 地址、CIDR 或別名。                                                    |
+| Bypass Lists                           | Empty            | 此情境使用的已啟用 Bypass Lists；來源本身在 Lists 中管理。                                                |
+| TLS and QUIC                           | Off              | 阻止前往防火牆以外目標的 TCP 和 UDP 端口 853 流量。                                                      |
+| Providers                              | Off              | 封鎖已選取的 **Encrypted DNS** Bypass Lists 中的名稱，並依 **Address Blocking** 封鎖其位址。              |
+| Address Blocking                       | Block every port | **Providers** 封鎖 **Encrypted DNS** 清單位址的方式：在所有連接埠上、僅在 TCP 和 UDP 53、443 和 853 上，或完全不封鎖。 |
+| Firefox                                | Off              | 對 Firefox 的自動 DNS-over-HTTPS 金絲雀名稱及其子網域傳回 `NXDOMAIN`。                                  |
+| Private Relay                          | Off              | 對 Apple 的兩個 Private Relay 可用性名稱傳回 `NXDOMAIN`。                                          |
+| Discovery                              | Off              | 保持 DDR 不變、公告防火牆的 DNS over TLS，或傳回不含記錄的 `NOERROR` 回應。                                   |
+| Tor                                    | Off              | 阻止已選取的 **Tor** Bypass Lists 中的名稱和地址。                                                   |
+| VPN (Block listed VPN providers)       | Off              | 阻止已選取的 **VPN** Bypass Lists 中的名稱和地址。                                                   |
+| VPN (Block standard VPN ports)         | Off              | 阻止前往防火牆以外目標的 OpenVPN、WireGuard、IPsec UDP 端口和 ESP。                                      |
+| Block Exemptions → Exempt Sources      | Empty            | 每行一個 IP 地址、CIDR 或別名，其流量略過所有 Bypass 防火牆阻止。                                              |
+| Block Exemptions → Exempt Destinations | Empty            | 每行一個目標 IP 地址、CIDR 或別名，任何 Bypass 防火牆阻止都不會攔下它。                                           |
 
 必須所有已儲存的重定向豁免都有效，才會使用任何重定向規則。只有 Resolver 在 `127.0.0.1` 監聽時 IPv4 才使用它，否則使用介面地址；IPv6 始終使用介面地址。**Discovery → Advertise** 要求 DNS Resolver 的 SSL/TLS 服務和憑證主機名稱。
 

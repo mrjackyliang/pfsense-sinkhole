@@ -24,7 +24,7 @@ import bypassProtection from './_assets_/bypass-protection-1.png';
 
 네트워크 및 장치 일치는 일반 Sinkhole 범위와 마찬가지로 해당 인터페이스의 현재 서브넷을 사용합니다. 선택한 서브넷 밖의 클라이언트는 Bypass DNS 응답을 받지 않습니다.
 
-<img src={bypassProtection} alt="LAN이 선택되고 일반 DNS 리디렉션은 꺼져 있으며 데모 Bypass List 세 개가 선택되고 암호화 DNS 및 터널 보호는 켜져 있고 Discovery가 Answer with no records로 설정되며 데모 예외 소스와 예외 대상이 하나씩 있는 Global의 Bypass 탭" width={1024} height={1678} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="LAN이 선택되고 일반 DNS 리디렉션은 꺼져 있으며 데모 Bypass List 세 개가 선택되고 암호화 DNS 및 터널 보호는 켜져 있고 Discovery가 Answer with no records로 설정되며 데모 예외 소스와 예외 대상이 하나씩 있는 Global의 Bypass 탭" width={1024} height={1787} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## 네트워크 및 장치별 보호 설정 \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global과 각 네트워크 또는 장치에 있는 설정은 다음과 같습니
 
 자체 설정이 없는 네트워크나 장치는 빈 양식 위에 "이 네트워크에는 설정이 없어 전역 설정이 적용됩니다."와 같은 한 줄을 표시합니다. 장치의 경우 해당 네트워크에 켜진 자체 설정이 있으면 이 줄에 그 네트워크 이름이 표시됩니다. 설정이 꺼진 네트워크나 장치는 대신 "꺼져 있어 전역 설정이 적용됩니다."를 표시하며, 같은 더 넓은 범위의 설정을 가리킵니다. 양식을 저장하면 설정이 생성되고, **Remove settings for this network** 또는 **Remove settings for this device**를 선택하면 설정이 삭제되어 더 넓은 범위의 설정이 다시 적용됩니다. Clients 탭에서 네트워크나 장치를 삭제하면 해당 설정도 삭제됩니다.
 
-**All**에는 Global과 자체 설정이 있는 모든 네트워크 및 장치가 켜진 보호 기능과 함께 나열됩니다. 행을 선택하여 편집합니다.
+**All**에는 Global과 자체 설정이 있는 모든 네트워크 및 장치가 켜진 보호 기능과 함께 나열됩니다. **Address Blocking**이 **Block every port**가 아니면 **Providers**에 "공급자 (DNS 포트만 차단)"처럼 선택한 값이 표시됩니다.
+
+행을 선택하여 편집합니다.
 
 Sinkhole을 1.3.0으로 업그레이드하면 기존 설정은 Global에 유지되고 모든 네트워크와 장치에 복사됩니다. 이후 각 사본은 서로 독립적입니다. 네트워크의 인터페이스 또는 장치 식별자 중 하나의 인터페이스가 **Apply to**에서 선택되어 있던 경우에만 사본이 켜집니다. 나머지 사본은 모두 꺼진 상태로 저장되므로 이전에 필터링되지 않던 클라이언트가 필터링되는 일은 없습니다.
 
@@ -84,11 +86,27 @@ Global도 모든 네트워크 및 장치처럼 자신의 Bypass Lists를 선택�
 암호화 DNS 설정은 서로 독립적입니다.
 
 - **TLS and QUIC**은 방화벽을 제외한 모든 대상으로 향하는 TCP 및 UDP 포트 853을 차단합니다.
-- **Providers**는 종류가 **Encrypted DNS**인 선택되고 활성화된 Bypass Lists의 이름과 주소를 차단합니다.
+- **Providers**는 종류가 **Encrypted DNS**인 선택되고 활성화된 Bypass Lists의 이름을 차단하고, **Address Blocking**에 따라 해당 주소도 차단합니다.
 - **Firefox**는 `use-application-dns.net`과 그 하위 도메인에 `NXDOMAIN`으로 응답하여 Firefox의 자동 DNS over HTTPS 선택을 끕니다.
 - **Private Relay**는 `mask.icloud.com`과 `mask-h2.icloud.com`에 `NXDOMAIN`으로 응답하여 호환되는 Apple 장치에 이 네트워크에서 Private Relay를 사용할 수 없음을 알립니다.
 
-공급자 목록의 이름은 DNS에서 차단됩니다. 같은 목록의 IPv4 주소, IPv6 주소 및 CIDR은 독립적인 `sinkhole/bypass` 방화벽 앵커에서 모든 포트와 프로토콜에 대해 차단됩니다. Sinkhole은 테이블을 로드하기 전에 방화벽 인터페이스 주소와 DHCP 또는 PPP를 통해 얻은 주소를 포함한 게이트웨이 및 DNS 서버 주소를 해당 테이블에서 제거합니다.
+공급자 목록의 이름은 항상 DNS에서 차단됩니다. **Providers** 바로 아래에 있는 **Address Blocking**은 독립적인 `sinkhole/bypass` 방화벽 앵커에서 같은 목록의 IPv4 주소, IPv6 주소 및 CIDR을 어떻게 처리할지 정합니다.
+
+| 선택                         | 주소 차단 범위                     | 장단점                                                                                |
+|----------------------------|------------------------------|------------------------------------------------------------------------------------|
+| **Block every port** (기본값) | 모든 포트와 프로토콜                  | 목록에 있는 공급자와 주소를 공유하는 웹사이트도 열리지 않습니다.                                               |
+| **Block DNS ports only**   | TCP 및 UDP `53`, `443`, `853` | 이러한 웹사이트는 포트 `443`의 HTTPS로는 여전히 열리지 않습니다. 다른 포트에서도 응답하는 공급자는 해당 포트로 계속 접근할 수 있습니다. |
+| **Block names only**       | 차단하지 않음                      | 웹사이트에는 영향이 없지만, 공급자 주소를 직접 사용하도록 설정된 장치는 여전히 암호화 DNS를 사용할 수 있습니다.                  |
+
+포트 `53`은 일반 DNS, `443`은 DNS over HTTPS, `853`은 DNS over TLS와 DNS over QUIC이 사용합니다. **Block names only**에서는 주소를 어떤 방화벽 테이블에도 로드하지 않습니다.
+
+새로 설치하거나 업그레이드하면 **Block every port**로 시작하며, 이전 버전과 같은 방식으로 차단합니다. Global과 각 네트워크 또는 장치는 각자 따로 선택합니다.
+
+많은 공급자가 같은 콘텐츠 전송 네트워크(CDN)에 있는 관련 없는 웹사이트와 주소를 공유합니다. **Block every port**를 유지하고, 웹사이트가 열리지 않으면 [이름으로 웹사이트를 제외](#exempt-a-website-by-name)하는 것이 좋습니다.
+
+다른 포트를 쓰는 앱이나 게임처럼 웹사이트가 아닌 것이 목록에 있는 공급자와 주소를 공유해 작동하지 않으면 **Block DNS ports only**로 전환합니다. `443`의 HTTPS로 접속하는 웹사이트에는 여전히 제외가 필요합니다. **Block names only**는 장치가 주소로 공급자에 직접 접근해도 괜찮을 때만 사용합니다.
+
+Sinkhole은 테이블을 로드하기 전에 방화벽 인터페이스 주소와 DHCP 또는 PPP를 통해 얻은 주소를 포함한 게이트웨이 및 DNS 서버 주소를 해당 테이블에서 제거합니다.
 
 Bypass 탭의 모든 방화벽 차단은 pfSense의 **Reject** 동작처럼 연결을 드롭하는 대신 거부하여 TCP에는 재설정을, UDP에는 ICMP 도달 불가 메시지를 보냅니다. 차단된 클라이언트는 즉시 실패하여 시간 초과를 기다리는 대신 방화벽의 Resolver를 사용합니다.
 
@@ -123,7 +141,9 @@ Discovery를 끄거나 Sinkhole을 제거하면 영역 줄이 삭제됩니다. �
 - **VPN → Block listed VPN providers**는 종류가 **VPN**인 선택되고 활성화된 Bypass Lists를 적용합니다.
 - **VPN → Block standard VPN ports**는 방화벽을 제외한 모든 대상으로 향하는 TCP 및 UDP `1194`, UDP `51820`, UDP `500` 및 `4500`, ESP를 차단합니다.
 
-Tor 및 VPN 목록의 이름과 주소에는 암호화 DNS 공급자 목록과 동일한 DNS 및 방화벽 동작이 적용됩니다. 이러한 제어는 일반적인 대체 경로를 줄이지만 모든 암호화 터널이나 사용자 지정 터널을 식별하지는 않습니다.
+Tor 및 VPN 목록의 이름은 암호화 DNS 공급자 이름과 마찬가지로 DNS에서 차단됩니다. Tor 릴레이와 VPN 서버는 고정된 포트를 사용하지 않으므로, 해당 주소는 **Address Blocking** 설정과 관계없이 항상 모든 포트와 프로토콜에 대해 차단됩니다.
+
+이러한 제어는 일반적인 대체 경로를 줄이지만 모든 암호화 터널이나 사용자 지정 터널을 식별하지는 않습니다.
 
 ## 장치와 서버를 차단에서 제외 \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -138,12 +158,28 @@ Tor 및 VPN 목록의 이름과 주소에는 암호화 DNS 공급자 목록과 �
 
 이름이 바뀌거나 삭제된 별칭처럼 저장된 차단 예외가 잘못되면 Sinkhole은 예외 없이 모든 차단을 유지하고, 시스템 로그에 항목 하나를 기록하며, 수정하거나 제거할 때까지 **Invalid Saved Values**에 값을 표시합니다.
 
+## 이름으로 웹사이트 제외 \{#exempt-a-website-by-name}
+
+암호화 DNS 공급자는 같은 콘텐츠 전송 네트워크(CDN)에 있는 관련 없는 웹사이트와 주소를 공유하는 경우가 많습니다. **Address Blocking**이 **Block every port**이면 목록에 있는 주소의 웹사이트가 열리지 않고, **Block DNS ports only**이면 포트 `443`의 HTTPS로는 열리지 않습니다.
+
+**Block names only**는 주소를 차단하지 않으므로 제외할 필요가 없습니다. 이름으로 웹사이트 하나를 허용하려면 다음을 수행합니다.
+
+1. **Firewall → Aliases → IP**를 열고 **Host(s)** 유형의 별칭을 추가합니다. 예를 들어 호스트가 `www.example.com`인 `example_site` 별칭을 추가합니다. pfSense는 이름을 조회하고 주소가 바뀌면 별칭을 새로 고칩니다.
+2. **Firewall → Sinkhole → Bypass**를 열고 **Block Exemptions → Exempt Destinations**에 별칭 이름을 추가한 다음 저장합니다. 웹사이트를 차단하는 각 컨텍스트(Global, 네트워크 또는 장치)마다 추가합니다.
+
+Sinkhole의 Bypass 차단은 사용자의 인터페이스 규칙보다 먼저 실행되고 처음 일치하는 규칙에서 연결을 중단하므로 인터페이스의 **Rules** 탭에 통과 규칙을 추가해도 해결되지 않습니다. 예외 대상으로 지정하면 연결이 Bypass 차단을 건너뛰고 사용자의 규칙으로 넘어갑니다.
+
+예외는 웹사이트 이름이 반환하는 모든 주소에 적용되며, 해당 주소에 대한 모든 Bypass 방화벽 차단(**TLS and QUIC**, **Providers**, **Tor** 및 두 가지 **VPN** 차단)을 해제합니다. 같은 주소에 있는 암호화 DNS 공급자도 함께 예외 처리되며, 이는 웹사이트에 연결하기 위해 감수해야 하는 절충입니다.
+
+- 해당 이름의 DNS를 관리하는 쪽이 어떤 주소를 예외로 둘지 정하게 되므로 신뢰할 수 있는 이름만 사용하는 것이 좋습니다.
+- 웹사이트 이름 자체가 **Encrypted DNS** 목록에 있으면 DNS에서 계속 차단되므로 해당 이름을 **Allowed Domains**에도 추가합니다. **Allowed Domains** 항목은 모든 하위 도메인도 허용하므로 `www.example.com`처럼 웹사이트의 정확한 이름을 추가합니다.
+
 ## Bypass Lists 관리 \{#manage-bypass-lists}
 
 Bypass List 소스는 [Lists → Bypass](/docs/configure/lists#add-bypass-lists)에서 추가, 편집, 활성화 및 삭제하며, 이곳에는 **Add from Catalog**와 각 목록의 **Used By** 개수도 있습니다. Bypass 탭에서는 각 컨텍스트가 사용할 활성화된 목록만 선택합니다. 활성화된 Bypass List는 해당하는 **Providers**, **Tor** 또는 **VPN** 보호 기능이 켜져 있는 동안에만 예약된 업데이트에 포함됩니다.
 
 ## 활성 상태 확인 \{#verify-the-active-state}
 
-저장한 후 **Status → Bypass**를 열어 의도한 각 보호 기능이 `On`이고 선택한 인터페이스가 올바르며 Discovery가 켜져 있을 때 **Discovery Zone**이 `Present`인지 확인합니다. 방화벽 보호 기능의 **Firewall Rules Loaded**와 **Firewall Rules Current**가 `Yes`인지 확인합니다. Bypass Lists 테이블에는 저장된 항목 수와 마지막 가져오기가 표시됩니다.
+저장한 후 **Status → Bypass**를 열어 의도한 각 보호 기능이 `On`인지, **Address Blocking**에 의도한 선택이 표시되는지, 선택한 인터페이스가 올바른지, Discovery가 켜져 있을 때 **Discovery Zone**이 `Present`인지 확인합니다. 방화벽 보호 기능의 **Firewall Rules Loaded**와 **Firewall Rules Current**가 `Yes`인지 확인합니다. Bypass Lists 테이블에는 저장된 항목 수와 마지막 가져오기가 표시됩니다.
 
 일반 DNS 리디렉션은 Resolver 리스너 변경 후 기존의 2회 관찰 분 단위 조정을 유지합니다. `sinkhole/bypass` 앵커는 `sinkhole/ip`와 독립적으로 로드되므로 어느 기능을 비활성화해도 다른 기능에 영향을 주지 않습니다.

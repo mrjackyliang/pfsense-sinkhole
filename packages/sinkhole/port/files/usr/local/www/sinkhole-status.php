@@ -14,6 +14,7 @@ declare(strict_types=1);
 ##|*MATCH=sinkhole-status.php*
 ##|-PRIV
 
+use PfSense\Sinkhole\Domain\BypassConfiguration;
 use PfSense\Sinkhole\Domain\SafeSearchConfiguration;
 use PfSense\Sinkhole\Domain\Settings;
 use PfSense\Sinkhole\Domain\ServiceConfiguration;
@@ -156,6 +157,7 @@ $bypassConfiguration = [
     'disable_firefox_doh' => false,
     'disable_private_relay' => false,
     'discovery' => 'off',
+    'encrypted_dns_addresses' => BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT,
     'discovery_zone_present' => false,
     'block_tor' => false,
     'block_vpn' => false,
@@ -1043,17 +1045,26 @@ $redirectSection->addInput(new Form_StaticText(
         ($redirectEnabled) ? (($redirectPaused) ? 'paused' : 'on') : 'off',
     )),
 ));
+$addressMode = BypassConfiguration::encryptedDnsAddressMode(
+    $bypassConfiguration['encrypted_dns_addresses'] ?? null,
+);
+$addressModeLabel = match ($addressMode) {
+    BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_dns_ports'),
+    BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_NAME_ONLY => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_name_only'),
+    default => pfsensePackageSinkholeTranslate('encrypted_dns_addresses_strict'),
+};
 $bypassStates = [
-    [pfsensePackageSinkholeTranslate('tls_and_quic'), $bypassConfiguration['block_tls_quic']],
-    [pfsensePackageSinkholeTranslate('providers'), $bypassConfiguration['block_encrypted_dns']],
-    [pfsensePackageSinkholeTranslate('firefox'), $bypassConfiguration['disable_firefox_doh']],
-    [pfsensePackageSinkholeTranslate('private_relay'), $bypassConfiguration['disable_private_relay']],
-    [pfsensePackageSinkholeTranslate('tor'), $bypassConfiguration['block_tor']],
-    [pfsensePackageSinkholeTranslate('vpn_providers'), $bypassConfiguration['block_vpn']],
-    [pfsensePackageSinkholeTranslate('vpn_ports'), $bypassConfiguration['block_vpn_ports']],
+    'block_tls_quic' => pfsensePackageSinkholeTranslate('tls_and_quic'),
+    'block_encrypted_dns' => pfsensePackageSinkholeTranslate('providers'),
+    'disable_firefox_doh' => pfsensePackageSinkholeTranslate('firefox'),
+    'disable_private_relay' => pfsensePackageSinkholeTranslate('private_relay'),
+    'block_tor' => pfsensePackageSinkholeTranslate('tor'),
+    'block_vpn' => pfsensePackageSinkholeTranslate('vpn_providers'),
+    'block_vpn_ports' => pfsensePackageSinkholeTranslate('vpn_ports'),
 ];
 
-foreach ($bypassStates as [$label, $enabled]) {
+foreach ($bypassStates as $field => $label) {
+    $enabled = ($bypassConfiguration[$field] ?? false) === true;
     $redirectSection->addInput(new Form_StaticText(
         $label,
         htmlspecialchars(pfsensePackageSinkholeTranslateMapped(
@@ -1061,6 +1072,13 @@ foreach ($bypassStates as [$label, $enabled]) {
             $enabled ? 'on' : 'off',
         )),
     ));
+
+    if ($field === 'block_encrypted_dns' && $enabled) {
+        $redirectSection->addInput(new Form_StaticText(
+            pfsensePackageSinkholeTranslate('encrypted_dns_addresses'),
+            htmlspecialchars($addressModeLabel),
+        ));
+    }
 }
 
 $redirectSection->addInput(new Form_StaticText(

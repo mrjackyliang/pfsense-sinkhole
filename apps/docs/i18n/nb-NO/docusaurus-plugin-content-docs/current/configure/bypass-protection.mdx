@@ -24,7 +24,7 @@ Hold DNS-forespørsler fra valgte klientgrensesnitt på baner som Sinkhole kan i
 
 Nettverks- og enhetssamsvar bruker de gjeldende delnettene til disse grensesnittene, akkurat som vanlige Sinkhole-omfang. En klient utenfor de valgte delnettene mottar ikke noe Bypass-DNS-svar.
 
-<img src={bypassProtection} alt="Bypass-fanen for Global med LAN valgt, omdirigering av vanlig DNS slått av, tre demonstrasjonslister for Bypass valgt, beskyttelse for kryptert DNS og tunneler slått på, Discovery satt til Answer with no records, og én unntatt demokilde og ett unntatt demomål" width={1024} height={1697} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="Bypass-fanen for Global med LAN valgt, omdirigering av vanlig DNS slått av, tre demonstrasjonslister for Bypass valgt, beskyttelse for kryptert DNS og tunneler slått på, Discovery satt til Answer with no records, og én unntatt demokilde og ett unntatt demomål" width={1024} height={1826} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Angi beskyttelse per nettverk og enhet \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global og hvert nettverk eller hver enhet har:
 
 Et nettverk eller en enhet uten egne innstillinger viser én linje, for eksempel "Ikke angitt for dette nettverket; Global gjelder.", over et tomt skjema. En enhet oppgir nettverket sitt der når det nettverket har egne innstillinger som er slått på. Et nettverk eller en enhet med avslåtte innstillinger viser i stedet "Slått av; Global gjelder.", med de samme bredere innstillingene. Når du lagrer skjemaet, opprettes innstillingene, og **Remove settings for this network** eller **Remove settings for this device** sletter dem, slik at de bredere innstillingene gjelder igjen. Sletter du et nettverk eller en enhet på fanen Clients, slettes også innstillingene.
 
-**All** viser Global og hvert nettverk og hver enhet med egne innstillinger, sammen med beskyttelsen som er slått på. Velg en rad for å redigere den.
+**All** viser Global og hvert nettverk og hver enhet med egne innstillinger, sammen med beskyttelsen som er slått på. Når **Address Blocking** ikke er **Block every port**, viser **Providers** valget, for eksempel "Leverandører (Blokker bare DNS-porter)".
+
+Velg en rad for å redigere den.
 
 Når Sinkhole oppgraderes til 1.3.0, blir de eksisterende innstillingene værende i Global og kopieres til hvert nettverk og hver enhet. Fra da av er hver kopi uavhengig. En kopi slås bare på når nettverkets grensesnitt, eller et grensesnitt for en av enhetens identifikatorer, var valgt under **Apply to**. Alle andre kopier lagres avslått, slik at ingen klient filtreres som ikke ble filtrert før.
 
@@ -84,11 +86,27 @@ Omdirigeringsreglene lastes når Sinkhole er aktivert på fanen **General** og D
 Innstillingene for kryptert DNS er uavhengige:
 
 - **TLS and QUIC** blokkerer TCP- og UDP-port 853 til alle mål unntatt brannmuren.
-- **Providers** blokkerer navn og adresser fra de valgte, aktiverte Bypass Lists av typen **Encrypted DNS**.
+- **Providers** blokkerer navn fra de valgte, aktiverte Bypass Lists av typen **Encrypted DNS** og, avhengig av **Address Blocking**, adressene deres.
 - **Firefox** svarer på `use-application-dns.net` og underdomenene med `NXDOMAIN`, noe som slår av Firefox' automatiske valg av DNS over HTTPS.
 - **Private Relay** svarer på `mask.icloud.com` og `mask-h2.icloud.com` med `NXDOMAIN`, noe som forteller kompatible Apple-enheter at Private Relay ikke er tilgjengelig på dette nettverket.
 
-Navn i leverandørlister blokkeres i DNS. IPv4-adresser, IPv6-adresser og CIDR-er fra de samme listene blokkeres på alle porter og protokoller i det uavhengige brannmurankeret `sinkhole/bypass`. Sinkhole fjerner brannmurens grensesnittadresser samt gateway- og DNS-serveradresser, inkludert adresser mottatt via DHCP eller PPP, fra tabellene før de lastes.
+Navn i leverandørlister blokkeres alltid i DNS. **Address Blocking**, rett under **Providers**, velger hva som skjer med IPv4-adresser, IPv6-adresser og CIDR-er fra de samme listene i det uavhengige brannmurankeret `sinkhole/bypass`:
+
+| Valg                            | Blokkerer adresser på           | Avveining                                                                                                                                       |
+|---------------------------------|---------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Block every port** (standard) | Alle porter og protokoller      | Nettsteder som deler adresse med en listet leverandør, slutter også å laste.                                                                    |
+| **Block DNS ports only**        | TCP og UDP `53`, `443` og `853` | Disse nettstedene fungerer fortsatt ikke over HTTPS på `443`. En leverandør som også svarer på andre porter, kan fortsatt nås der.              |
+| **Block names only**            | Ingen porter                    | Ingen nettsteder slutter å virke, men en enhet som er satt opp til å bruke adressen til en leverandør direkte, kan fortsatt bruke kryptert DNS. |
+
+Port `53` brukes av vanlig DNS, `443` av DNS over HTTPS og `853` av DNS over TLS og DNS over QUIC. Med **Block names only** lastes ikke adressene inn i noen brannmurtabell.
+
+Nye installasjoner og oppgraderinger starter på **Block every port**, som blokkerer på samme måte som tidligere versjoner. Global og hvert nettverk eller hver enhet har sitt eget valg.
+
+Mange leverandører deler adresser med urelaterte nettsteder på det samme innholdsleveringsnettverket (CDN). Det anbefales å beholde **Block every port** og [unnta et nettsted etter navn](#exempt-a-website-by-name) når et nettsted slutter å laste.
+
+Bytt til **Block DNS ports only** når noe annet enn et nettsted, for eksempel en app eller et spill på en annen port, slutter å fungere fordi det deler adresse med en listet leverandør. Nettsteder over HTTPS på `443` trenger fortsatt et unntak. Behold **Block names only** for tilfeller der det er greit at enheter fortsatt kan nå en leverandør via adressen.
+
+Sinkhole fjerner brannmurens grensesnittadresser samt gateway- og DNS-serveradresser, inkludert adresser mottatt via DHCP eller PPP, fra tabellene før de lastes.
 
 Hver brannmurblokkering på Bypass-fanen avviser forbindelsen i stedet for å forkaste den, som pfSense-handlingen **Reject**: TCP får en tilbakestilling, og UDP får en ICMP-melding om at målet ikke kan nås. En blokkert klient feiler umiddelbart og faller tilbake til brannmurens resolver i stedet for å vente på et tidsavbrudd.
 
@@ -123,7 +141,9 @@ Når Discovery slås av eller Sinkhole fjernes, blir sonelinjen fjernet. Den sam
 - **VPN → Block listed VPN providers** bruker de valgte, aktiverte Bypass Lists av typen **VPN**.
 - **VPN → Block standard VPN ports** blokkerer TCP og UDP `1194`, UDP `51820`, UDP `500` og `4500`, samt ESP til alle mål unntatt brannmuren.
 
-Navn og adresser i Tor- og VPN-lister bruker samme DNS- og brannmuratferd som leverandørlister for kryptert DNS. Disse kontrollene reduserer vanlige alternative baner, men identifiserer ikke alle krypterte eller egendefinerte tunneler.
+Navn i Tor- og VPN-lister blokkeres i DNS på samme måte som navn på leverandører av kryptert DNS. Adressene deres blokkeres alltid på alle porter og protokoller, uansett hva **Address Blocking** er satt til, fordi Tor-reléer og VPN-servere ikke bruker faste porter.
+
+Disse kontrollene reduserer vanlige alternative baner, men identifiserer ikke alle krypterte eller egendefinerte tunneler.
 
 ## Unnta enheter og servere fra blokkeringene \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -138,12 +158,28 @@ Unntak gjelder bare brannmurblokkeringene. Leverandør-, Tor- og VPN-navn fra By
 
 Hvis et lagret blokkeringsunntak blir ugyldig, for eksempel et alias som ble omdøpt eller slettet, beholder Sinkhole alle blokkeringer uten unntak, skriver én oppføring i systemloggen og viser verdien under **Invalid Saved Values** til den rettes eller fjernes.
 
+## Unnta et nettsted etter navn \{#exempt-a-website-by-name}
+
+Leverandører av kryptert DNS deler ofte adresser med urelaterte nettsteder på det samme innholdsleveringsnettverket (CDN). Med **Address Blocking** på **Block every port** slutter et nettsted på en listet adresse å laste, og med **Block DNS ports only** slutter det å laste over HTTPS på port `443`.
+
+Med **Block names only** blokkeres ingen adresser, så det trengs ikke noe unntak. Slik slipper du ett nettsted gjennom etter navn:
+
+1. Åpne **Firewall → Aliases → IP** og legg til et alias av typen **Host(s)**, for eksempel `example_site` med verten `www.example.com`. pfSense slår opp navnet og oppdaterer aliaset når adressene endres.
+2. Åpne **Firewall → Sinkhole → Bypass**, legg til aliasnavnet i **Block Exemptions → Exempt Destinations**, og lagre. Legg det til i hver kontekst som blokkerer nettstedet: Global, et nettverk eller en enhet.
+
+En pass-regel på grensesnittets **Rules**-fane hjelper ikke, fordi Bypass-blokkeringene i Sinkhole kjøres før grensesnittreglene dine og stopper tilkoblingen ved første treff. Et unntatt mål gjør at tilkoblingen hopper over Bypass-blokkeringene og fortsetter til dine egne regler.
+
+Unntaket dekker alle adressene som nettstedets navn returnerer, og det opphever alle Bypass-brannmurblokkeringer for disse adressene: **TLS and QUIC**, **Providers**, **Tor** og begge **VPN**-blokkeringene. Alle leverandører av kryptert DNS på de samme adressene unntas sammen med det, og det er prisen for å nå nettstedet.
+
+- Den som kontrollerer DNS for navnet, bestemmer hvilke adresser som unntas, så det anbefales å bare bruke navn du stoler på.
+- Hvis selve nettstedets navn står på en **Encrypted DNS**-liste, blokkerer DNS det fortsatt, så legg også til navnet i **Allowed Domains**. Legg til nettstedets nøyaktige navn, for eksempel `www.example.com`, fordi en oppføring i **Allowed Domains** også tillater alle underdomener.
+
 ## Administrer Bypass Lists \{#manage-bypass-lists}
 
 Kilder for Bypass Lists legges til, redigeres, aktiveres og slettes på [Lists → Bypass](/docs/configure/lists#add-bypass-lists), som også har **Add from Catalog** og et **Used By**-antall for hver liste. Bypass-fanen velger bare hvilke aktiverte lister hver kontekst bruker. En aktivert Bypass List blir med i planlagte oppdateringer bare mens den tilhørende **Providers**-, **Tor**- eller **VPN**-beskyttelsen er på.
 
 ## Verifiser aktiv tilstand \{#verify-the-active-state}
 
-Etter lagring åpner du **Status → Bypass** og bekrefter at hver tiltenkte beskyttelse er `On`, at de valgte grensesnittene er riktige, og at **Discovery Zone** er `Present` når Discovery er på. Bekreft at **Firewall Rules Loaded** og **Firewall Rules Current** er `Yes` for brannmurbeskyttelse. Tabellen Bypass Lists viser antall lagrede oppføringer og siste henting.
+Etter lagring åpner du **Status → Bypass** og bekrefter at hver tiltenkte beskyttelse er `On`, at **Address Blocking** viser det tiltenkte valget, at de valgte grensesnittene er riktige, og at **Discovery Zone** er `Present` når Discovery er på. Bekreft at **Firewall Rules Loaded** og **Firewall Rules Current** er `Yes` for brannmurbeskyttelse. Tabellen Bypass Lists viser antall lagrede oppføringer og siste henting.
 
 Omdirigeringen av vanlig DNS beholder den eksisterende minuttavstemmingen med to observasjoner etter endringer i Resolver-lyttere. Ankeret `sinkhole/bypass` lastes uavhengig av `sinkhole/ip`, slik at deaktivering av én funksjon ikke forstyrrer den andre.

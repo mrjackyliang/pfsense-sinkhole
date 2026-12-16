@@ -24,7 +24,7 @@ import bypassProtection from './_assets_/bypass-protection-1.png';
 
 网络和设备匹配与普通 Sinkhole 作用域一样，使用这些接口的当前子网。所选子网之外的客户端不会收到 Bypass DNS 响应。
 
-<img src={bypassProtection} alt="Global 的 Bypass 选项卡，其中已选择 LAN、已关闭普通 DNS 重定向、已选择三个演示 Bypass Lists、已启用加密 DNS 和隧道保护、Discovery 设为 Answer with no records，并显示一个演示豁免源和豁免目标" width={1024} height={1690} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="Global 的 Bypass 选项卡，其中已选择 LAN、已关闭普通 DNS 重定向、已选择三个演示 Bypass Lists、已启用加密 DNS 和隧道保护、Discovery 设为 Answer with no records，并显示一个演示豁免源和豁免目标" width={1024} height={1799} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## 按网络和设备设置保护 \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global 以及每个网络或设备都包含：
 
 没有自身设置的网络或设备会在空白表单上方显示一行，例如“此网络未单独设置，将使用全局。”如果设备所属网络有自身设置且已开启，设备会在此处注明该网络。设置已关闭的网络或设备则会改为显示“已关闭，将使用全局。”，并注明同样的更宽泛设置。保存表单即可创建设置，**Remove settings for this network** 或 **Remove settings for this device** 会删除设置，让更宽泛的设置重新生效。在 Clients 选项卡上删除网络或设备也会删除其设置。
 
-**All** 列出 Global 以及每个有自身设置的网络和设备，并显示已开启的保护功能。选择某行即可编辑。
+**All** 列出 Global 以及每个有自身设置的网络和设备，并显示已开启的保护功能。当 **Address Blocking** 不是 **Block every port** 时，**Providers** 会显示所选选项，例如“提供商（仅阻止 DNS 端口）”。
+
+选择某行即可编辑。
 
 将 Sinkhole 升级到 1.3.0 时，现有设置会保留在 Global 中，并复制到每个网络和设备。此后每份副本相互独立。只有当网络的接口，或设备某个标识符的接口，已在 **Apply to** 中选中时，该副本才会开启；其他副本均以关闭状态保存，因此之前未被过滤的客户端不会因此被过滤。
 
@@ -84,11 +86,27 @@ Global 与每个网络和设备一样选择自己的 Bypass Lists。将 Sinkhole
 各项加密 DNS 设置彼此独立：
 
 - **TLS and QUIC** 拦截发往防火墙以外任何目标的 TCP 和 UDP 端口 853。
-- **Providers** 拦截种类为 **Encrypted DNS** 的已选择且已启用 Bypass Lists 中的名称和地址。
+- **Providers** 拦截种类为 **Encrypted DNS** 的已选择且已启用 Bypass Lists 中的名称，并根据 **Address Blocking** 拦截其地址。
 - **Firefox** 对 `use-application-dns.net` 及其子域返回 `NXDOMAIN`，从而关闭 Firefox 自动选择 DNS over HTTPS 的功能。
 - **Private Relay** 对 `mask.icloud.com` 和 `mask-h2.icloud.com` 返回 `NXDOMAIN`，告知兼容的 Apple 设备此网络不提供 Private Relay。
 
-提供商列表中的名称在 DNS 中被拦截。同一列表中的 IPv4 地址、IPv6 地址和 CIDR 会在独立的 `sinkhole/bypass` 防火墙锚点中针对所有端口和协议进行拦截。Sinkhole 会在加载这些表之前，从中删除防火墙的接口地址以及网关和 DNS 服务器地址，包括通过 DHCP 或 PPP 获取的地址。
+提供商列表中的名称始终在 DNS 中被拦截。**Providers** 正下方的 **Address Blocking** 决定同一列表中的 IPv4 地址、IPv6 地址和 CIDR 在独立的 `sinkhole/bypass` 防火墙锚点中如何处理：
+
+| 选项                       | 拦截地址的范围                      | 取舍                                                    |
+|--------------------------|------------------------------|-------------------------------------------------------|
+| **Block every port**（默认） | 所有端口和协议                      | 与列表中提供商共用地址的网站也会无法加载。                                 |
+| **Block DNS ports only** | TCP 和 UDP `53`、`443` 和 `853` | 这些网站通过 `443` 上的 HTTPS 仍无法打开。同时在其他端口上应答的提供商仍可通过这些端口访问。 |
+| **Block names only**     | 不拦截任何端口                      | 不会有网站无法访问，但直接设置为使用提供商地址的设备仍可使用加密 DNS。                 |
+
+端口 `53` 承载普通 DNS，`443` 承载 DNS over HTTPS，`853` 承载 DNS over TLS 和 DNS over QUIC。选择 **Block names only** 时，这些地址不会加载到任何防火墙表中。
+
+新安装和升级后均从 **Block every port** 开始，其拦截方式与早期版本相同。Global 以及每个网络或设备都有各自的选项。
+
+许多提供商与同一内容分发网络上的无关网站共用地址。建议保持 **Block every port**，并在某个网站无法加载时[按名称豁免该网站](#exempt-a-website-by-name)。
+
+当网站以外的内容（例如使用其他端口的应用或游戏）因与列表中的提供商共用地址而无法正常工作时，可切换到 **Block DNS ports only**。通过 `443` 上的 HTTPS 访问的网站仍需要豁免。**Block names only** 则留给可以接受设备仍能通过地址访问提供商的情况。
+
+Sinkhole 会在加载这些表之前，从中删除防火墙的接口地址以及网关和 DNS 服务器地址，包括通过 DHCP 或 PPP 获取的地址。
 
 Bypass 选项卡上的每条防火墙拦截规则都会像 pfSense 的 **Reject** 操作一样拒绝连接，而不是直接丢弃：TCP 会收到重置，UDP 会收到 ICMP 目标不可达消息。被拦截的客户端会立即失败并改用防火墙的 Resolver，无需等待超时。
 
@@ -123,7 +141,9 @@ local-zone: "_dns.resolver.arpa." transparent
 - **VPN → Block listed VPN providers** 应用种类为 **VPN** 的已选择且已启用 Bypass Lists。
 - **VPN → Block standard VPN ports** 拦截发往防火墙以外任何目标的 TCP 和 UDP `1194`、UDP `51820`、UDP `500` 和 `4500` 以及 ESP。
 
-Tor 和 VPN 列表中的名称和地址使用与加密 DNS 提供商列表相同的 DNS 和防火墙行为。这些控制可以减少常见的替代路径，但无法识别所有加密或自定义隧道。
+Tor 和 VPN 列表中的名称与加密 DNS 提供商名称一样在 DNS 中被拦截。无论 **Address Blocking** 如何设置，它们的地址始终在所有端口和协议上被拦截，因为 Tor 中继和 VPN 服务器不使用固定端口。
+
+这些控制可以减少常见的替代路径，但无法识别所有加密或自定义隧道。
 
 ## 让设备和服务器免受拦截 \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -138,12 +158,28 @@ Tor 和 VPN 列表中的名称和地址使用与加密 DNS 提供商列表相同
 
 如果已保存的拦截豁免变为无效，例如别名被重命名或删除，Sinkhole 会保留所有拦截且不应用任何豁免，写入一条系统日志，并在 **Invalid Saved Values** 中显示该值，直到它被修正或移除。
 
+## 按名称豁免网站 \{#exempt-a-website-by-name}
+
+加密 DNS 提供商经常与同一内容分发网络上的无关网站共用地址。当 **Address Blocking** 设为 **Block every port** 时，位于列表地址上的网站会无法加载；设为 **Block DNS ports only** 时，它会无法通过端口 `443` 上的 HTTPS 加载。
+
+**Block names only** 不拦截任何地址，因此无需豁免。要按名称放行某个网站：
+
+1. 打开 **Firewall → Aliases → IP**，添加一个类型为 **Host(s)** 的别名，例如主机为 `www.example.com` 的 `example_site`。pfSense 会解析该名称，并在其地址变化时刷新别名。
+2. 打开 **Firewall → Sinkhole → Bypass**，将别名名称添加到 **Block Exemptions → Exempt Destinations** 并保存。在每个拦截该网站的上下文中都要添加：Global、网络或设备。
+
+在接口的 **Rules** 选项卡上添加 pass 规则无济于事，因为 Sinkhole 的 Bypass 拦截先于您的接口规则运行，并在首次匹配时终止连接。豁免目标会让连接跳过 Bypass 拦截，继续交给您自己的规则处理。
+
+豁免覆盖该网站名称解析出的所有地址，并解除这些地址上的所有 Bypass 防火墙拦截：**TLS and QUIC**、**Providers**、**Tor** 以及两项 **VPN** 拦截。位于这些相同地址上的任何加密 DNS 提供商也会随之被豁免，这是为访问该网站而做出的取舍。
+
+- 谁控制该名称的 DNS，谁就能决定哪些地址被豁免，因此建议只使用您信任的名称。
+- 如果网站名称本身就在 **Encrypted DNS** 列表中，DNS 仍会拦截它，因此还需将该名称加入 **Allowed Domains**。请添加网站的确切名称，例如 `www.example.com`，因为 **Allowed Domains** 条目也会允许所有子域名。
+
 ## 管理 Bypass Lists \{#manage-bypass-lists}
 
 Bypass List 来源在 [Lists → Bypass](/docs/configure/lists#add-bypass-lists) 中添加、编辑、启用和删除，该处还提供 **Add from Catalog** 以及每个列表的 **Used By** 计数。Bypass 选项卡只选择每个上下文使用哪些已启用列表。已启用的 Bypass List 仅在其对应的 **Providers**、**Tor** 或 **VPN** 保护开启时才会加入计划更新。
 
 ## 验证活动状态 \{#verify-the-active-state}
 
-保存后，打开 **Status → Bypass**，确认每项预期保护均为 `On`、所选接口正确，并且 Discovery 开启时 **Discovery Zone** 为 `Present`。确认防火墙保护的 **Firewall Rules Loaded** 和 **Firewall Rules Current** 均为 `Yes`。Bypass Lists 表会显示已保存条目数和上次获取时间。
+保存后，打开 **Status → Bypass**，确认每项预期保护均为 `On`、**Address Blocking** 显示预期的选项、所选接口正确，并且 Discovery 开启时 **Discovery Zone** 为 `Present`。确认防火墙保护的 **Firewall Rules Loaded** 和 **Firewall Rules Current** 均为 `Yes`。Bypass Lists 表会显示已保存条目数和上次获取时间。
 
 普通 DNS 重定向会在 Resolver 监听器更改后保留现有的两次观察分钟协调。`sinkhole/bypass` 锚点独立于 `sinkhole/ip` 加载，因此禁用任一功能都不会干扰另一个功能。

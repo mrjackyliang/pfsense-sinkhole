@@ -24,7 +24,7 @@ Ouvrez **Firewall → Sinkhole → Bypass** et sélectionnez les interfaces dans
 
 La correspondance réseau et appareil utilise les sous-réseaux actuels de ces interfaces, comme les portées Sinkhole ordinaires. Un client hors des sous-réseaux sélectionnés ne reçoit aucune réponse DNS Bypass.
 
-<img src={bypassProtection} alt="Onglet Bypass pour Global avec le LAN sélectionné, la redirection du DNS en clair désactivée, trois Bypass Lists de démonstration sélectionnées, les protections du DNS chiffré et des tunnels activées, Discovery réglé sur Answer with no records, et une source et une destination exemptées de démonstration" width={1024} height={1697} style={{maxWidth: '100%', height: 'auto'}} />
+<img src={bypassProtection} alt="Onglet Bypass pour Global avec le LAN sélectionné, la redirection du DNS en clair désactivée, trois Bypass Lists de démonstration sélectionnées, les protections du DNS chiffré et des tunnels activées, Discovery réglé sur Answer with no records, et une source et une destination exemptées de démonstration" width={1024} height={1846} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Définir les protections par réseau et par appareil \{#set-protections-per-network-and-device}
 
@@ -46,7 +46,9 @@ Global et chaque réseau ou appareil contiennent :
 
 Un réseau ou un appareil sans réglages propres affiche une ligne, comme « Non défini pour ce réseau ; Global s’applique. », au-dessus d’un formulaire vide. Un appareil y nomme son réseau lorsque ce réseau a ses propres réglages et qu’ils sont activés. Un réseau ou un appareil dont les réglages sont désactivés affiche plutôt « Désactivé ; Global s’applique. », en nommant les mêmes réglages plus larges. Enregistrer le formulaire crée les réglages, et **Remove settings for this network** ou **Remove settings for this device** les supprime pour que les réglages plus larges s’appliquent à nouveau. Supprimer un réseau ou un appareil dans l’onglet Clients supprime aussi ses réglages.
 
-**All** liste Global et chaque réseau et appareil ayant ses propres réglages, avec les protections activées. Sélectionnez une ligne pour la modifier.
+**All** liste Global et chaque réseau et appareil ayant ses propres réglages, avec les protections activées. Lorsque **Address Blocking** n’est pas sur **Block every port**, **Providers** affiche ce choix, par exemple « Fournisseurs (Bloquer uniquement les ports DNS) ».
+
+Sélectionnez une ligne pour la modifier.
 
 Lors de la mise à niveau de Sinkhole vers 1.3.0, les réglages existants restent dans Global et sont copiés dans chaque réseau et appareil. Chaque copie est ensuite indépendante. Une copie n’est activée que si l’interface du réseau, ou une interface de l’un des identifiants de l’appareil, était sélectionnée dans **Apply to** ; toutes les autres copies sont enregistrées désactivées, de sorte qu’aucun client n’est filtré s’il ne l’était pas auparavant.
 
@@ -84,11 +86,27 @@ Les règles de redirection se chargent dès que Sinkhole est activé dans l’on
 Les réglages du DNS chiffré sont indépendants :
 
 - **TLS and QUIC** bloque le port 853 TCP et UDP vers toutes les destinations sauf le pare-feu.
-- **Providers** bloque les noms et adresses des Bypass Lists sélectionnées et activées dont le type est **Encrypted DNS**.
+- **Providers** bloque les noms des Bypass Lists sélectionnées et activées dont le type est **Encrypted DNS** et, selon **Address Blocking**, leurs adresses.
 - **Firefox** répond à `use-application-dns.net` et à ses sous-domaines par `NXDOMAIN`, ce qui désactive la sélection automatique de DNS over HTTPS de Firefox.
 - **Private Relay** répond à `mask.icloud.com` et `mask-h2.icloud.com` par `NXDOMAIN`, ce qui indique aux appareils Apple compatibles que Private Relay n’est pas disponible sur ce réseau.
 
-Les noms des listes de fournisseurs sont bloqués dans le DNS. Les adresses IPv4, les adresses IPv6 et les CIDR des mêmes listes sont bloqués sur tous les ports et protocoles dans l’ancre de pare-feu indépendante `sinkhole/bypass`. Sinkhole retire de ces tables les adresses d’interface du pare-feu ainsi que les adresses de passerelle et de serveurs DNS, y compris celles apprises via DHCP ou PPP, avant de les charger.
+Les noms des listes de fournisseurs sont toujours bloqués dans le DNS. **Address Blocking**, juste sous **Providers**, détermine ce qui arrive aux adresses IPv4, aux adresses IPv6 et aux CIDR des mêmes listes dans l’ancre de pare-feu indépendante `sinkhole/bypass` :
+
+| Choix                             | Bloque les adresses sur         | Compromis                                                                                                                                                      |
+|-----------------------------------|---------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| **Block every port** (par défaut) | Tous les ports et protocoles    | Les sites web qui partagent une adresse avec un fournisseur listé ne se chargent plus non plus.                                                                |
+| **Block DNS ports only**          | TCP et UDP `53`, `443` et `853` | Ces sites web ne se chargent toujours pas en HTTPS sur le port `443`. Un fournisseur qui répond aussi sur d’autres ports reste joignable sur ceux-ci.          |
+| **Block names only**              | Aucun port                      | Aucun site web ne cesse de fonctionner, mais un appareil configuré pour utiliser directement l’adresse d’un fournisseur peut toujours utiliser le DNS chiffré. |
+
+Le port `53` transporte le DNS en clair, le port `443` DNS over HTTPS, et le port `853` DNS over TLS et DNS over QUIC. Avec **Block names only**, les adresses ne sont chargées dans aucune table du pare-feu.
+
+Les nouvelles installations et les mises à niveau démarrent sur **Block every port**, qui bloque de la même façon que les versions précédentes. Global et chaque réseau ou appareil ont leur propre choix.
+
+De nombreux fournisseurs partagent leurs adresses avec des sites web sans rapport sur le même réseau de diffusion de contenu (CDN). Il est recommandé de conserver **Block every port** et d’[exempter un site web par son nom](#exempt-a-website-by-name) lorsqu’un site ne se charge plus.
+
+Passez à **Block DNS ports only** lorsque autre chose qu’un site web, comme une application ou un jeu sur un autre port, cesse de fonctionner parce qu’il partage une adresse avec un fournisseur listé. Les sites web en HTTPS sur le port `443` ont toujours besoin d’une exemption. Réservez **Block names only** aux cas où il est acceptable que des appareils puissent encore joindre un fournisseur par son adresse.
+
+Sinkhole retire de ces tables les adresses d’interface du pare-feu ainsi que les adresses de passerelle et de serveurs DNS, y compris celles apprises via DHCP ou PPP, avant de les charger.
 
 Chaque blocage du pare-feu dans l’onglet Bypass refuse la connexion au lieu de l’abandonner, comme l’action **Reject** de pfSense : TCP reçoit une réinitialisation et UDP un message ICMP de destination inaccessible. Un client bloqué reçoit immédiatement une erreur et se rabat sur le Resolver du pare-feu au lieu d’attendre l’expiration du délai d’attente.
 
@@ -123,7 +141,9 @@ La désactivation de Discovery ou la suppression de Sinkhole retire la ligne de 
 - **VPN → Block listed VPN providers** applique les Bypass Lists sélectionnées et activées de type **VPN**.
 - **VPN → Block standard VPN ports** bloque TCP et UDP `1194`, UDP `51820`, UDP `500` et `4500`, ainsi qu’ESP vers toutes les destinations sauf le pare-feu.
 
-Les noms et adresses des listes Tor et VPN utilisent le même comportement DNS et de pare-feu que les listes de fournisseurs de DNS chiffré. Ces contrôles réduisent les chemins alternatifs courants, mais n’identifient pas tous les tunnels chiffrés ou personnalisés.
+Les noms des listes Tor et VPN sont bloqués dans le DNS comme ceux des fournisseurs de DNS chiffré. Leurs adresses sont toujours bloquées sur tous les ports et protocoles, quelle que soit la valeur de **Address Blocking**, car les relais Tor et les serveurs VPN n’utilisent pas de ports fixes.
+
+Ces contrôles réduisent les chemins alternatifs courants, mais n’identifient pas tous les tunnels chiffrés ou personnalisés.
 
 ## Exempter des appareils et des serveurs des blocages \{#exempt-devices-and-servers-from-the-blocks}
 
@@ -138,12 +158,28 @@ Les exemptions ne couvrent que les blocages de pare-feu. Les noms de fournisseur
 
 Si une exemption de blocage enregistrée devient non valide, par exemple un alias renommé ou supprimé, Sinkhole conserve tous les blocages sans exemption, écrit une entrée dans le journal système et affiche la valeur sous **Invalid Saved Values** jusqu’à ce qu’elle soit corrigée ou supprimée.
 
+## Exempter un site web par son nom \{#exempt-a-website-by-name}
+
+Les fournisseurs de DNS chiffré partagent souvent leurs adresses avec des sites web sans rapport sur le même réseau de diffusion de contenu (CDN). Avec **Address Blocking** sur **Block every port**, un site web situé sur une adresse listée ne se charge plus ; avec **Block DNS ports only**, il ne se charge plus en HTTPS sur le port `443`.
+
+**Block names only** ne bloque aucune adresse et ne nécessite donc aucune exemption. Pour laisser passer un site web par son nom :
+
+1. Ouvrez **Firewall → Aliases → IP** et ajoutez un alias de type **Host(s)**, par exemple `example_site` avec l’hôte `www.example.com`. pfSense résout le nom et actualise l’alias lorsque ses adresses changent.
+2. Ouvrez **Firewall → Sinkhole → Bypass**, ajoutez le nom de l’alias dans **Block Exemptions → Exempt Destinations** et enregistrez. Ajoutez-le dans chaque contexte qui bloque le site web : Global, un réseau ou un appareil.
+
+Une règle pass dans l’onglet **Rules** de l’interface n’y change rien, car les blocages Bypass de Sinkhole s’appliquent avant vos règles d’interface et arrêtent la connexion à la première correspondance. Une destination exemptée permet à la connexion d’ignorer les blocages Bypass et de continuer vers vos propres règles.
+
+L’exemption couvre toutes les adresses que renvoie le nom du site web et lève tous les blocages de pare-feu Bypass pour ces adresses : **TLS and QUIC**, **Providers**, **Tor** et les deux blocages **VPN**. Tout fournisseur de DNS chiffré présent sur ces mêmes adresses est exempté avec lui ; c’est le prix à payer pour accéder au site web.
+
+- Celui qui contrôle le DNS du nom décide des adresses exemptées ; il est donc recommandé de n’utiliser que des noms de confiance.
+- Si le nom du site web figure lui-même dans une liste **Encrypted DNS**, le DNS continue de le bloquer : ajoutez donc aussi ce nom dans **Allowed Domains**. Ajoutez le nom exact du site web, comme `www.example.com`, car une entrée **Allowed Domains** autorise aussi tous ses sous-domaines.
+
 ## Gérer les Bypass Lists \{#manage-bypass-lists}
 
 Les sources des Bypass Lists s’ajoutent, se modifient, s’activent et se suppriment dans [Lists → Bypass](/docs/configure/lists#add-bypass-lists), qui propose aussi **Add from Catalog** et un nombre **Used By** pour chaque liste. L’onglet Bypass choisit seulement les listes activées qu’utilise chaque contexte. Une Bypass List activée ne participe aux mises à jour planifiées que tant que sa protection correspondante **Providers**, **Tor** ou **VPN** est activée.
 
 ## Vérifier l’état actif \{#verify-the-active-state}
 
-Après l’enregistrement, ouvrez **Status → Bypass** et confirmez que chaque protection prévue est sur `On`, que les interfaces sélectionnées sont correctes et que **Discovery Zone** est `Present` lorsque Discovery est activé. Confirmez que **Firewall Rules Loaded** et **Firewall Rules Current** sont sur `Yes` pour les protections du pare-feu. La table Bypass Lists affiche le nombre d’entrées enregistrées et la dernière récupération.
+Après l’enregistrement, ouvrez **Status → Bypass** et confirmez que chaque protection prévue est sur `On`, que **Address Blocking** affiche le choix prévu, que les interfaces sélectionnées sont correctes et que **Discovery Zone** est `Present` lorsque Discovery est activé. Confirmez que **Firewall Rules Loaded** et **Firewall Rules Current** sont sur `Yes` pour les protections du pare-feu. La table Bypass Lists affiche le nombre d’entrées enregistrées et la dernière récupération.
 
 La redirection du DNS en clair conserve son rapprochement par minute à deux observations après les changements d’écoute du Resolver. L’ancre `sinkhole/bypass` est chargée indépendamment de `sinkhole/ip`, de sorte que la désactivation de l’une des fonctions ne perturbe pas l’autre.

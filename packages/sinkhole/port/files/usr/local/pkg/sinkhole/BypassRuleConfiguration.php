@@ -40,6 +40,9 @@ final class BypassRuleConfiguration
     /** @var string @since 1.2.0 */
     public const TABLE_EXEMPT_DESTINATIONS = 'sinkhole_bypass_exempt_dst';
 
+    /** @var string @since 1.4.0 */
+    public const DNS_PROVIDER_PORTS = '{ 53 443 853 }';
+
     /** @var string @since 1.0.0 */
     public const COMMENT = '# Sinkhole bypass protection';
 
@@ -250,8 +253,12 @@ final class BypassRuleConfiguration
      * Every block rule selects a context client table. Broader client tables carry
      * negated entries supplied by the adapter, so pf's longest-prefix table match
      * enforces device, network, then Global precedence without pass rules.
+     * In Strict mode the adapter puts Encrypted DNS provider addresses in the
+     * every-port table beside Tor and VPN addresses. In DNS ports only mode they
+     * get their own table, blocked only on the DNS ports. In Name only mode the
+     * adapter supplies none and no table is written for them.
      *
-     * @param array<string, array{configuration: array, clients: array{ipv4: list<string>, ipv6: list<string>}, destinations: array{ipv4: list<string>, ipv6: list<string>}}> $contexts - Effective context rules and table entries.
+     * @param array<string, array{configuration: array, clients: array{ipv4: list<string>, ipv6: list<string>}, destinations: array{ipv4: list<string>, ipv6: list<string>}, encrypted_dns_destinations?: array{ipv4: list<string>, ipv6: list<string>}}> $contexts - Effective context rules and table entries.
      *
      * @return string
      *
@@ -280,6 +287,9 @@ final class BypassRuleConfiguration
             );
             $usesPortRules = ($configuration['block_tls_quic'] ?? false) === true
                 || ($configuration['block_vpn_ports'] ?? false) === true;
+            $encryptedDnsMode = BypassConfiguration::encryptedDnsAddressMode(
+                $configuration['encrypted_dns_addresses'] ?? null,
+            );
             $destinationExemptionTable = null;
             $contextLines = [];
             $contextRules = [];
@@ -353,9 +363,12 @@ final class BypassRuleConfiguration
                         . ' to ! (self) port 853';
                 }
 
-                $usesProviders = ($configuration['block_encrypted_dns'] ?? false) === true
-                    || ($configuration['block_tor'] ?? false) === true
-                    || ($configuration['block_vpn'] ?? false) === true;
+                $usesProviders = ($configuration['block_tor'] ?? false) === true
+                    || ($configuration['block_vpn'] ?? false) === true
+                    || (
+                        ($configuration['block_encrypted_dns'] ?? false) === true
+                        && $encryptedDnsMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_STRICT
+                    );
                 $providerDestinations = self::normalizedTableEntries(
                     is_array($record['destinations'][$family] ?? null)
                         ? $record['destinations'][$family]
@@ -402,6 +415,67 @@ final class BypassRuleConfiguration
                                     $aliasCriteria,
                                 ),
                                 ['block return in quick all'],
+                            ),
+                        );
+                    }
+                }
+
+                $encryptedDnsDestinations = self::normalizedTableEntries(
+                    is_array($record['encrypted_dns_destinations'][$family] ?? null)
+                        ? $record['encrypted_dns_destinations'][$family]
+                        : [],
+                    $family,
+                    false,
+                );
+
+                // Encrypted DNS lists include shared CDN addresses, so DNS ports only mode
+                // refuses them only on the plain DNS, DoH, DoT, and DoQ ports.
+                if (
+                    ($configuration['block_encrypted_dns'] ?? false) === true
+                    && $encryptedDnsMode === BypassConfiguration::ENCRYPTED_DNS_ADDRESSES_DNS_PORTS
+                    && $encryptedDnsDestinations !== []
+                ) {
+                    $encryptedDnsTable = self::contextTableName(
+                        $context,
+                        $family,
+                        'encrypted_dns_destinations',
+                    );
+                    $contextLines[] = sprintf(
+                        'table <%s> { %s }',
+                        $encryptedDnsTable,
+                        implode(' ', $encryptedDnsDestinations),
+                    );
+
+                    if ($aliasCriteria === []) {
+                        $contextRules[] = $prefix
+                            . ' proto { tcp udp }'
+                            . $source
+                            . ' to <'
+                            . $encryptedDnsTable
+                            . '> port '
+                            . self::DNS_PROVIDER_PORTS;
+                    } else {
+                        $contextRules = array_merge(
+                            $contextRules,
+                            self::nestedRules(
+                                'ctx_' . substr(hash('sha256', $context), 0, 12)
+                                    . '_' . $family . '_encrypted_dns',
+                                array_merge(
+                                    [
+                                        'in '
+                                            . $pfFamily
+                                            . ' from <'
+                                            . $clientTable
+                                            . '> to <'
+                                            . $encryptedDnsTable
+                                            . '>',
+                                    ],
+                                    $aliasCriteria,
+                                ),
+                                [
+                                    'block return in quick proto { tcp udp } from any to any port '
+                                        . self::DNS_PROVIDER_PORTS,
+                                ],
                             ),
                         );
                     }
@@ -481,6 +555,7 @@ final class BypassRuleConfiguration
         $purposeCodes = [
             'clients' => 'c',
             'destinations' => 'd',
+            'encrypted_dns_destinations' => 'n',
             'exempt_sources' => 's',
             'exempt_destinations' => 'e',
         ];
