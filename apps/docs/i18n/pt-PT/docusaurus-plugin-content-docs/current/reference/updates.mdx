@@ -38,6 +38,20 @@ A barra de atualização mostra a versão instalada, a versão mais recente veri
 
 Se estiver em curso uma atualização de listas, IP ou Bypass, uma instalação iniciada em About mostra que está a aguardar e começa quando essa tarefa terminar. A espera está limitada a 30 minutos.
 
+O privilégio About é apenas de leitura. **Check Now** e **Update to** são apresentados e aceites apenas para um utilizador autenticado com o privilégio das definições General do Sinkhole ou com o privilégio `page-all` do pfSense. Um utilizador que tenha apenas o privilégio About continua a poder consultar a versão instalada, o estado da versão e a ligação da versão.
+
+Quando a verificação guardada tem mais de uma hora, abrir o separador About verifica o GitHub antes de a página carregar, para que uma versão mais recente apareça sem esperar pela próxima verificação agendada. Só um utilizador que possa usar **Check Now** a desencadeia; um utilizador com apenas o privilégio About vê a verificação guardada.
+
+A página pode demorar até cerca de 10 segundos a abrir durante a verificação, e a verificação não cria aviso. Ao contrário de **Check Now**, não regista a versão como vista, pelo que a próxima verificação agendada continua a criar o aviso do sino e qualquer notificação remota para ela.
+
+Se a verificação for interrompida após cerca de 10 segundos, ou se outra verificação ou instalação já estiver em curso, o separador aguarda 15 minutos antes de verificar novamente. Se o pedido ao GitHub falhar, incluindo quando o GitHub demorar mais de 6 segundos a responder, esse erro é guardado como a última verificação, pelo que o separador aguarda uma hora.
+
+Em qualquer caso, a página abre mesmo assim sem erro, e uma falha guardada aparece no carregamento seguinte. A verificação é ignorada enquanto uma autoatualização está em curso ou se terminou há menos de uma hora, e quando as verificações de atualizações estão definidas como **Never**. Também só é executada quando o navegador indica que o separador foi aberto a partir do próprio pfSense ou a partir de um endereço digitado ou marcador, para que uma ligação ou imagem noutro site não a possa iniciar. Os navegadores que não enviam esta indicação ignoram a verificação; **Check Now** e a verificação agendada continuam a funcionar neles.
+
+Se uma autoatualização parar a meio, por exemplo após um reinício, o separador About volta a mostrar **Check Now** quando a instalação fica um minuto sem progredir, mesmo quando as verificações de atualizações estão definidas como **Never**. Também mostra "The update stopped before it finished." em vez da última mensagem de progresso.
+
+Clicar em **Check Now**, a próxima verificação agendada ou a verificação ao abrir o separador About limpa a atualização interrompida. Conta como bem-sucedida quando o pfSense já indica a nova versão e, caso contrário, como falhada. Após uma falha, **Update to** volta a ser disponibilizado para que possa tentar novamente.
+
 <img src={aboutUpdateBar} alt="O separador About mostrando uma atualização disponível do Sinkhole com os controlos Update e What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Verificação antes da instalação \{#verification-before-installation}
@@ -50,7 +64,9 @@ Uma lista de confiança instalada vazia significa que nenhuma assinatura é exig
 
 ## Lock de atualização \{#update-locking}
 
-As verificações de versões e a autoatualização são coordenadas por `/var/run/sinkhole-release.lock` e aguardam até 30 segundos por outra verificação ou instalação. Uma verificação de versão nunca adquire o lock das tarefas do pacote, pelo que pode ser executada durante uma atualização de listas, IP ou Bypass.
+As verificações agendadas, **Check Now** e a autoatualização são coordenadas por `/var/run/sinkhole-release.lock` e aguardam até 30 segundos por outra verificação ou instalação. A verificação ao abrir o separador About não aguarda e é ignorada.
+
+Uma verificação de versão nunca adquire o lock das tarefas do pacote, pelo que pode ser executada durante uma atualização de listas, IP ou Bypass.
 
 A autoatualização adquire primeiro o lock de versões e depois `/var/run/sinkhole-update.lock`. Se uma atualização de listas, IP ou Bypass mantiver o lock das tarefas do pacote, a linha de progresso em About mostra a espera durante um máximo de 30 minutos antes de a instalação falhar.
 
@@ -63,6 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Antes de executá-lo, transfira o ativo `.sha256` estável e compare seu hash com o pacote conforme descrito em [Instalação](/docs/installation#verify-the-checksum). A opção `-f` é obrigatória para que o `pkg` instale uma nova compilação mesmo quando ela veio da mesma URL estável.
-
-O privilégio About é apenas de leitura. **Check Now** e **Update** são apresentados e aceites apenas para um utilizador autenticado com o privilégio das definições General do Sinkhole ou com o privilégio `page-all` do pfSense. Um utilizador que tenha apenas o privilégio About continua a poder consultar a versão instalada, o estado da versão e a ligação da versão.
-

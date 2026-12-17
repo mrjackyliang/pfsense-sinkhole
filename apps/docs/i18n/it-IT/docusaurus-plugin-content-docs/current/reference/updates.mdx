@@ -38,6 +38,20 @@ La barra di aggiornamento mostra versione installata, ultima versione controllat
 
 Se è in esecuzione un aggiornamento di liste, IP o Bypass, un’installazione da About mostra l’attesa e inizia al termine dell’attività. L’attesa è limitata a 30 minuti.
 
+Il privilegio About è di sola lettura. **Check Now** e **Update to** vengono mostrati e accettati solo per un utente autenticato con il privilegio delle impostazioni General di Sinkhole o con il privilegio pfSense `page-all`. Un utente con il solo privilegio About può comunque leggere la versione installata, lo stato della release e il relativo collegamento.
+
+Quando il controllo salvato risale a più di un’ora prima, l’apertura della scheda About controlla GitHub prima del caricamento della pagina, così una release più recente compare senza attendere il prossimo controllo pianificato. Lo avvia solo un utente che può usare **Check Now**; un utente con il solo privilegio About vede il controllo salvato.
+
+L’apertura della pagina può richiedere fino a circa 10 secondi durante il controllo, che non crea alcun avviso. A differenza di **Check Now**, non registra la versione come vista, quindi il prossimo controllo pianificato crea comunque l’avviso della campanella e qualsiasi notifica remota per essa.
+
+Se il controllo viene interrotto dopo circa 10 secondi, oppure se è già in corso un altro controllo o un’installazione, la scheda attende 15 minuti prima di ricontrollare. Se la richiesta a GitHub non riesce, anche quando GitHub impiega più di 6 secondi a rispondere, quell’errore viene salvato come ultimo controllo, quindi la scheda attende un’ora.
+
+In entrambi i casi la pagina si apre comunque senza errori, e un errore salvato compare al caricamento successivo. Il controllo viene saltato mentre è in corso un aggiornamento automatico o se è terminato da meno di un’ora, e quando i controlli degli aggiornamenti sono impostati su **Never**. Viene inoltre eseguito solo quando il browser segnala che la scheda è stata aperta da pfSense stesso oppure da un indirizzo digitato o da un segnalibro, così un link o un’immagine su un altro sito non può avviarlo. I browser che non inviano questa segnalazione saltano il controllo; **Check Now** e il controllo pianificato continuano comunque a funzionare.
+
+Se un aggiornamento automatico si interrompe a metà, ad esempio dopo un riavvio, la scheda About mostra di nuovo **Check Now** quando l’installazione non avanza da un minuto, anche quando i controlli degli aggiornamenti sono impostati su **Never**. Mostra anche "The update stopped before it finished." al posto dell’ultimo messaggio di avanzamento.
+
+Fare clic su **Check Now**, il prossimo controllo pianificato o il controllo all’apertura della scheda About rimuove l’aggiornamento interrotto. Conta come riuscito quando pfSense riporta già la nuova versione, altrimenti come non riuscito. Dopo un errore, **Update to** viene proposto di nuovo così puoi riprovare.
+
 <img src={aboutUpdateBar} alt="Scheda About con un aggiornamento Sinkhole disponibile e i controlli Update e What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Verifica prima dell’installazione \{#verification-before-installation}
@@ -50,7 +64,9 @@ Un elenco di attendibilità installato vuoto significa che non è richiesta una 
 
 ## Lock degli aggiornamenti \{#update-locking}
 
-I controlli delle release e l’aggiornamento automatico si coordinano tramite `/var/run/sinkhole-release.lock` e attendono fino a 30 secondi un altro controllo o un’altra installazione. Un controllo della release non acquisisce mai il lock delle attività del pacchetto, quindi può essere eseguito durante un aggiornamento di liste, IP o Bypass.
+I controlli pianificati, **Check Now** e l’aggiornamento automatico si coordinano tramite `/var/run/sinkhole-release.lock` e attendono fino a 30 secondi un altro controllo o un’altra installazione. Il controllo all’apertura della scheda About non attende e viene saltato.
+
+Un controllo della release non acquisisce mai il lock delle attività del pacchetto, quindi può essere eseguito durante un aggiornamento di liste, IP o Bypass.
 
 L’aggiornamento automatico acquisisce prima il lock delle release e poi `/var/run/sinkhole-update.lock`. Se un aggiornamento di liste, IP o Bypass mantiene il lock delle attività del pacchetto, la riga di avanzamento di About mostra l’attesa per un massimo di 30 minuti prima che l’installazione non riesca.
 
@@ -63,5 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Prima di eseguirlo, scarica la risorsa `.sha256` stabile e confrontane l’hash con il pacchetto come descritto in [Installazione](/docs/installation#verify-the-checksum). `-f` è obbligatorio affinché `pkg` installi un nuovo build anche se proviene dallo stesso URL stabile.
-
-Il privilegio About è di sola lettura. **Check Now** e **Update** vengono mostrati e accettati solo per un utente autenticato con il privilegio delle impostazioni General di Sinkhole o con il privilegio pfSense `page-all`. Un utente con il solo privilegio About può comunque leggere la versione installata, lo stato della release e il relativo collegamento.

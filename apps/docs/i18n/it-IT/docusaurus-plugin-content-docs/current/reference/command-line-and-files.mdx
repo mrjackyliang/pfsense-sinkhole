@@ -28,12 +28,13 @@ Usa il comando fisso `/usr/local/sbin/sinkhole` per la diagnostica e le stesse m
 | `sinkhole --redirect-check`            | Riconcilia le regole desiderate di reindirizzamento DNS normale e gli anchor Bypass e IP caricati indipendentemente. |
 | `sinkhole --check-updates`             | Controlla l’ultima release GitHub e sincronizza l’avviso di aggiornamento pianificato.                               |
 | `sinkhole --check-updates --no-notice` | Controlla la release senza creare avvisi e registra una nuova versione come notificata.                              |
+| `sinkhole --check-updates --page-load` | Come `--no-notice`, ma non registra nulla come notificato; saltato durante un altro controllo o un’installazione.    |
 | `sinkhole --self-update`               | Attende un aggiornamento di liste, IP o Bypass, quindi verifica e installa la release in coda.                       |
 | `sinkhole --help`                      | Stampa la riga di utilizzo supportata.                                                                               |
 
-Usa il percorso installato nelle automazioni, ad esempio `/usr/local/sbin/sinkhole --refresh-clients`. Le modalità si escludono a vicenda e `--no-notice` è valido solo con `--check-updates`.
+Usa il percorso installato nelle automazioni, ad esempio `/usr/local/sbin/sinkhole --refresh-clients`. Le modalità si escludono a vicenda, e `--no-notice` e `--page-load` sono validi solo con `--check-updates` e non si possono combinare.
 
-I controlli delle release attendono fino a 30 secondi il lock delle release e non acquisiscono il lock delle attività del pacchetto. L’aggiornamento automatico acquisisce prima il lock delle release, quindi attende fino a 30 minuti che un aggiornamento di liste DNS, Bypass o IP liberi il lock delle attività del pacchetto.
+I controlli pianificati e quelli con `--no-notice` attendono fino a 30 secondi il lock delle release, quelli con `--page-load` non attendono e nessun controllo acquisisce il lock delle attività del pacchetto. L’aggiornamento automatico acquisisce prima il lock delle release, quindi attende fino a 30 minuti che un aggiornamento di liste DNS, Bypass o IP liberi il lock delle attività del pacchetto.
 
 ## File persistenti in `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ I controlli delle release attendono fino a 30 secondi il lock delle release e no
 | `state.json`                            | Stato persistente di compilazione, distribuzione, impostazioni precedenti del Resolver, pianificazione e rimozione. |
 | `updates.json`                          | Stato del controllo dell’ultima release e della deduplicazione degli avvisi.                                        |
 | `update-status.json`                    | Avanzamento dell’aggiornamento automatico separato del pacchetto.                                                   |
+| `page-recheck.json`                     | Ora di inizio dell’ultimo controllo della release all’apertura della scheda About.                                  |
 | `safesearch-targets.json`               | Ultimi indirizzi validi degli host sicuri per SafeSearch.                                                           |
 | `unbound/sinkhole/`                     | Mirror persistente facoltativo della generazione compilata corrente per il ripristino del disco RAM.                |
 | `unbound/sinkhole.d/`                   | Mirror persistente facoltativo dello storage delle generazioni compilate.                                           |

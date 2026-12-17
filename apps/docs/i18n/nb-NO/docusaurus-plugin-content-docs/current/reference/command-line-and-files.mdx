@@ -28,12 +28,13 @@ Bruk den faste kommandoen `/usr/local/sbin/sinkhole` for diagnostikk og de samme
 | `sinkhole --redirect-check`            | Avstemmer ønskede regler for omdirigering av vanlig DNS og de uavhengig lastede Bypass- og IP-ankrene. |
 | `sinkhole --check-updates`             | Kontrollerer den nyeste GitHub-utgivelsen og synkroniserer det planlagte oppdateringsvarselet.         |
 | `sinkhole --check-updates --no-notice` | Kontrollerer utgivelsen uten varsel og registrerer en nyere versjon som varslet.                       |
+| `sinkhole --check-updates --page-load` | Som `--no-notice`, men merker ingenting som varslet; hoppes over under kontroll eller installasjon.    |
 | `sinkhole --self-update`               | Venter på en liste-, IP- eller Bypass-oppdatering, og verifiserer og installerer så utgivelsen i kø.   |
 | `sinkhole --help`                      | Skriver ut den støttede brukslinjen.                                                                   |
 
-Bruk den installerte banen i automatisering, for eksempel `/usr/local/sbin/sinkhole --refresh-clients`. Modusene utelukker hverandre, og `--no-notice` er bare gyldig sammen med `--check-updates`.
+Bruk den installerte banen i automatisering, for eksempel `/usr/local/sbin/sinkhole --refresh-clients`. Modusene utelukker hverandre, og `--no-notice` og `--page-load` er bare gyldige sammen med `--check-updates` og kan ikke kombineres.
 
-Utgivelseskontroller venter i opptil 30 sekunder på utgivelseslåsen og tar ikke låsen for pakkeoppgaver. Automatisk oppdatering tar utgivelseslåsen først og venter deretter i opptil 30 minutter på at en aktiv DNS-, Bypass- eller IP-listeoppdatering skal frigjøre låsen for pakkeoppgaver.
+Planlagte kontroller og kontroller med `--no-notice` venter i opptil 30 sekunder på utgivelseslåsen, kontroller med `--page-load` venter ikke, og ingen kontroll tar låsen for pakkeoppgaver. Automatisk oppdatering tar utgivelseslåsen først og venter deretter i opptil 30 minutter på at en aktiv DNS-, Bypass- eller IP-listeoppdatering skal frigjøre låsen for pakkeoppgaver.
 
 ## Vedvarende filer under `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Utgivelseskontroller venter i opptil 30 sekunder på utgivelseslåsen og tar ikk
 | `state.json`                            | Vedvarende tilstand for kompilering, distribusjon, forrige Resolver-innstilling, tidsplan og fjerning. |
 | `updates.json`                          | Tilstand for kontroll av nyeste utgivelse og deduplisering av varsler.                                 |
 | `update-status.json`                    | Fremdrift for frakoblet automatisk pakkeoppdatering.                                                   |
+| `page-recheck.json`                     | Starttid for siste utgivelseskontroll da fanen About ble åpnet.                                        |
 | `safesearch-targets.json`               | Siste gyldige adresser for trygge verter for SafeSearch.                                               |
 | `unbound/sinkhole/`                     | Valgfritt vedvarende speil av gjeldende kompilerte generasjon for gjenoppretting av RAM-disk.          |
 | `unbound/sinkhole.d/`                   | Valgfritt vedvarende speil av lagring for kompilerte generasjoner.                                     |

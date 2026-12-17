@@ -28,12 +28,13 @@ Use el comando fijo `/usr/local/sbin/sinkhole` para diagnósticos y los mismos m
 | `sinkhole --redirect-check`            | Concilia las reglas deseadas de redirección de DNS común y las anclas Bypass e IP cargadas de forma independiente. |
 | `sinkhole --check-updates`             | Comprueba la última versión de GitHub y sincroniza el aviso programado de actualización.                           |
 | `sinkhole --check-updates --no-notice` | Comprueba la versión sin crear un aviso y registra una versión nueva como notificada.                              |
+| `sinkhole --check-updates --page-load` | Como `--no-notice`, pero no registra nada como notificado; se omite si hay otra comprobación o instalación.        |
 | `sinkhole --self-update`               | Espera una actualización de listas, IP o Bypass y después verifica e instala la versión en cola.                   |
 | `sinkhole --help`                      | Muestra la línea de uso compatible.                                                                                |
 
-Use la ruta instalada en la automatización, por ejemplo `/usr/local/sbin/sinkhole --refresh-clients`. Los modos son mutuamente excluyentes y `--no-notice` solo es válido con `--check-updates`.
+Use la ruta instalada en la automatización, por ejemplo `/usr/local/sbin/sinkhole --refresh-clients`. Los modos son mutuamente excluyentes, y `--no-notice` y `--page-load` solo son válidos con `--check-updates` y no se pueden combinar.
 
-Las comprobaciones de versiones esperan hasta 30 segundos por el bloqueo de versiones y no adquieren el bloqueo de tareas del paquete. La actualización automática adquiere primero el bloqueo de versiones y después espera hasta 30 minutos a que una actualización de listas DNS, Bypass o IP libere el bloqueo de tareas del paquete.
+Las comprobaciones programadas y las de `--no-notice` esperan hasta 30 segundos por el bloqueo de versiones, las de `--page-load` no esperan y ninguna comprobación adquiere el bloqueo de tareas del paquete. La actualización automática adquiere primero el bloqueo de versiones y después espera hasta 30 minutos a que una actualización de listas DNS, Bypass o IP libere el bloqueo de tareas del paquete.
 
 ## Archivos persistentes en `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Las comprobaciones de versiones esperan hasta 30 segundos por el bloqueo de vers
 | `state.json`                            | Estado duradero de compilación, despliegue, configuración anterior del Resolver, horario y eliminación. |
 | `updates.json`                          | Estado de la comprobación de la última versión y de la deduplicación de avisos.                         |
 | `update-status.json`                    | Progreso de la actualización automática independiente del paquete.                                      |
+| `page-recheck.json`                     | Hora de inicio de la última comprobación de versión al abrir la pestaña About.                          |
 | `safesearch-targets.json`               | Últimas direcciones válidas de los hosts seguros para SafeSearch.                                       |
 | `unbound/sinkhole/`                     | Réplica persistente opcional de la generación compilada actual para restaurar el disco de memoria.      |
 | `unbound/sinkhole.d/`                   | Réplica persistente opcional del almacenamiento de generaciones compiladas.                             |

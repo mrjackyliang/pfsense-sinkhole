@@ -28,12 +28,13 @@ tags:
 | `sinkhole --redirect-check`            | 协调所需的普通 DNS 重定向规则和独立加载的 Bypass 与 IP 锚点。 |
 | `sinkhole --check-updates`             | 检查最新 GitHub 版本并同步计划更新通知。                |
 | `sinkhole --check-updates --no-notice` | 检查版本而不创建通知，并将新版本记录为已通知。                 |
+| `sinkhole --check-updates --page-load` | 同 `--no-notice`，但不记为已通知；其他检查或安装运行时跳过。   |
 | `sinkhole --self-update`               | 等待正在运行的列表、IP 或 Bypass 更新，然后验证并安装排队版本。   |
 | `sinkhole --help`                      | 输出支持的用法行。                               |
 
-在自动化中使用安装路径，例如 `/usr/local/sbin/sinkhole --refresh-clients`。这些模式互斥，`--no-notice` 只能与 `--check-updates` 一起使用。
+在自动化中使用安装路径，例如 `/usr/local/sbin/sinkhole --refresh-clients`。这些模式互斥，`--no-notice` 和 `--page-load` 只能与 `--check-updates` 一起使用，且不能同时使用。
 
-版本检查最多等待版本锁 30 秒，并且不获取软件包任务锁。自更新先获取版本锁，然后最多等待 30 分钟，让正在运行的 DNS、Bypass 或 IP 列表更新释放软件包任务锁。
+计划检查和 `--no-notice` 检查最多等待版本锁 30 秒，`--page-load` 检查不会等待，且任何检查都不获取软件包任务锁。自更新先获取版本锁，然后最多等待 30 分钟，让正在运行的 DNS、Bypass 或 IP 列表更新释放软件包任务锁。
 
 ## `/cf/conf/sinkhole` 下的持久文件 \{#persistent-files}
 
@@ -48,6 +49,7 @@ tags:
 | `state.json`                            | 持久化的编译、部署、先前 Resolver 设置、计划和删除状态。 |
 | `updates.json`                          | 最新版本检查和通知去重状态。                    |
 | `update-status.json`                    | 分离的软件包自更新进度。                      |
+| `page-recheck.json`                     | 打开 About 选项卡时上次版本检查的开始时间。   |
 | `safesearch-targets.json`               | SafeSearch 最后一次有效的安全主机地址。         |
 | `unbound/sinkhole/`                     | 当前编译代次的可选持久镜像，用于 RAM 磁盘恢复。        |
 | `unbound/sinkhole.d/`                   | 编译代次存储的可选持久镜像。                    |

@@ -89,6 +89,7 @@ function sinkholeEnvironmentOverride(string $name, string $fallback): string
  * @param bool $selfUpdate - Whether to install instead of only checking.
  * @param bool $fileNotice - Whether a check may file a new-version notice.
  * @param PackagePaths $paths - Package paths.
+ * @param bool $pageLoad - Whether the About tab started the check when it opened.
  *
  * @return int
  *
@@ -99,18 +100,21 @@ function sinkholeRunReleaseUpdate(
     bool $selfUpdate,
     bool $fileNotice,
     PackagePaths $paths,
+    bool $pageLoad = false,
 ): int
 {
     $runner = new ReleaseUpdateLockRunner(
         new FileLock($paths->releaseLockFile),
         $selfUpdate ? new FileLock($paths->updateLockFile) : null,
         $paths->updateStatusFile,
+        UpdateManager::releaseLockWaitSeconds($pageLoad),
     );
+    $markNotified = $pageLoad === false;
 
     try {
         $runResult = $runner->run(
             $selfUpdate,
-            static function () use ($fileNotice, $paths, $selfUpdate): array {
+            static function () use ($fileNotice, $markNotified, $paths, $selfUpdate): array {
                 UpdateManager::assertEnvironment();
                 $installedVersion = UpdateManager::installedVersion();
 
@@ -140,7 +144,7 @@ function sinkholeRunReleaseUpdate(
 
                 return $selfUpdate
                     ? $manager->selfUpdate($remoteNotifications)
-                    : $manager->check($remoteNotifications, $fileNotice);
+                    : $manager->check($remoteNotifications, $fileNotice, $markNotified);
             },
         );
 
@@ -227,6 +231,7 @@ function sinkholeMain(array $arguments): int
     $checkUpdates = false;
     $help = false;
     $noNotice = false;
+    $pageLoad = false;
     $selfUpdate = false;
     $update = false;
 
@@ -272,6 +277,13 @@ function sinkholeMain(array $arguments): int
                 break;
             }
 
+            // The About tab's check when it opens files no notice, leaves the notified
+            // version for the scheduled check, and never waits for the release lock.
+            case '--page-load': {
+                $pageLoad = true;
+                break;
+            }
+
             case '--self-update': {
                 $selfUpdate = true;
                 break;
@@ -309,7 +321,10 @@ function sinkholeMain(array $arguments): int
         return 64;
     }
 
-    if ($noNotice && $checkUpdates === false) {
+    if (
+        ($noNotice || $pageLoad)
+        && (($noNotice && $pageLoad) || $checkUpdates === false)
+    ) {
         fwrite(STDERR, Translator::translate('cli_options_mutually_exclusive') . PHP_EOL);
 
         return 64;
@@ -327,7 +342,12 @@ function sinkholeMain(array $arguments): int
     $paths = new PackagePaths();
 
     if ($checkUpdates || $selfUpdate) {
-        return sinkholeRunReleaseUpdate($selfUpdate, $noNotice === false, $paths);
+        return sinkholeRunReleaseUpdate(
+            $selfUpdate,
+            $noNotice === false && $pageLoad === false,
+            $paths,
+            $pageLoad,
+        );
     }
 
     $adapter = new PfSenseAdapter($paths, commandLineMode: true);

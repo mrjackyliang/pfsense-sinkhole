@@ -38,6 +38,20 @@ Die Updateleiste zeigt installierte Version, zuletzt geprüfte Version, letzte P
 
 Wenn eine Listen-, IP- oder Bypass-Aktualisierung läuft, zeigt eine Installation über About den Wartezustand und beginnt nach Abschluss dieses Vorgangs. Die Wartezeit ist auf 30 Minuten begrenzt.
 
+Die About-Berechtigung ist schreibgeschützt. **Check Now** und **Update to** werden nur für angemeldete Benutzer mit der Berechtigung für die Sinkhole-General-Einstellungen oder der pfSense-Berechtigung `page-all` angezeigt und akzeptiert. Benutzer mit ausschließlich der About-Berechtigung können weiterhin die installierte Version, den Release-Status und den Release-Link lesen.
+
+Ist die gespeicherte Prüfung älter als eine Stunde, prüft das Öffnen des About-Tabs GitHub, bevor die Seite lädt, sodass ein neueres Release erscheint, ohne auf die nächste geplante Prüfung zu warten. Nur Benutzer, die **Check Now** verwenden dürfen, lösen sie aus; Benutzer mit ausschließlich der About-Berechtigung sehen die gespeicherte Prüfung.
+
+Während der Prüfung kann das Öffnen der Seite bis zu etwa 10 Sekunden dauern, und die Prüfung erzeugt keinen Hinweis. Anders als **Check Now** speichert sie die Version nicht als gesehen, sodass die nächste geplante Prüfung dafür weiterhin den Glocken-Hinweis und eine eventuelle Remote-Benachrichtigung auslöst.
+
+Wird die Prüfung nach etwa 10 Sekunden abgebrochen oder läuft bereits eine andere Prüfung oder Installation, wartet der Tab 15 Minuten, bevor er erneut prüft. Schlägt die Anfrage an GitHub fehl, auch wenn GitHub länger als 6 Sekunden für eine Antwort braucht, wird dieser Fehler als letzte Prüfung gespeichert, sodass der Tab eine Stunde wartet.
+
+In beiden Fällen öffnet sich die Seite trotzdem ohne Fehler, und ein gespeicherter Fehlschlag erscheint beim nächsten Aufruf. Die Prüfung entfällt, solange eine Selbstaktualisierung läuft oder vor weniger als einer Stunde abgeschlossen wurde, und wenn Update-Prüfungen auf **Never** stehen. Außerdem läuft sie nur, wenn der Browser meldet, dass der Tab aus pfSense selbst oder über eine eingegebene Adresse oder ein Lesezeichen geöffnet wurde, sodass ein Link oder Bild auf einer anderen Website sie nicht auslösen kann. Browser, die diese Meldung nicht senden, überspringen die Prüfung; **Check Now** und die geplante Prüfung funktionieren dort weiterhin.
+
+Bricht eine Selbstaktualisierung mittendrin ab, etwa nach einem Neustart, zeigt der About-Tab wieder **Check Now**, sobald die Installation eine Minute lang keinen Fortschritt gemacht hat, auch wenn Update-Prüfungen auf **Never** stehen. Außerdem zeigt er "The update stopped before it finished." statt der letzten Fortschrittsmeldung.
+
+Ein Klick auf **Check Now**, die nächste geplante Prüfung oder die Prüfung beim Öffnen des About-Tabs räumt die abgebrochene Aktualisierung auf. Sie gilt als erfolgreich, wenn pfSense die neue Version bereits meldet, und sonst als fehlgeschlagen. Nach einem Fehlschlag wird **Update to** wieder angeboten, damit du es erneut versuchen kannst.
+
 <img src={aboutUpdateBar} alt="Tab About mit einer verfügbaren Sinkhole-Aktualisierung und den Steuerelementen Update und What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Verifizierung vor der Installation \{#verification-before-installation}
@@ -50,7 +64,9 @@ Bei einer leeren installierten Vertrauensliste ist keine Signatur erforderlich; 
 
 ## Aktualisierungssperre \{#update-locking}
 
-Release-Prüfungen und Selbstaktualisierung koordinieren sich über `/var/run/sinkhole-release.lock` und warten bis zu 30 Sekunden auf eine andere Prüfung oder Installation. Eine Release-Prüfung nimmt die Sperre für Paketaufgaben nie in Anspruch und kann daher während einer Listen-, IP- oder Bypass-Aktualisierung laufen.
+Geplante Prüfungen, **Check Now** und die Selbstaktualisierung koordinieren sich über `/var/run/sinkhole-release.lock` und warten bis zu 30 Sekunden auf eine andere Prüfung oder Installation. Die Prüfung beim Öffnen des About-Tabs wartet nicht, sondern wird übersprungen.
+
+Eine Release-Prüfung nimmt die Sperre für Paketaufgaben nie in Anspruch und kann daher während einer Listen-, IP- oder Bypass-Aktualisierung laufen.
 
 Die Selbstaktualisierung nimmt zuerst die Release-Sperre und danach `/var/run/sinkhole-update.lock`. Hält eine Listen-, IP- oder Bypass-Aktualisierung die Sperre für Paketaufgaben, zeigt die Fortschrittszeile auf About bis zu 30 Minuten lang den Wartezustand, bevor die Installation fehlschlägt.
 
@@ -63,5 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Lade vor der Ausführung das stabile `.sha256`-Asset herunter und vergleiche seinen Hash wie unter [Installation](/docs/installation#verify-the-checksum) beschrieben mit dem Paket. `-f` ist erforderlich, damit `pkg` einen neuen Build installiert, auch wenn er von derselben stabilen URL stammt.
-
-Die About-Berechtigung ist schreibgeschützt. **Check Now** und **Update** werden nur für angemeldete Benutzer mit der Berechtigung für die Sinkhole-General-Einstellungen oder der pfSense-Berechtigung `page-all` angezeigt und akzeptiert. Benutzer mit ausschließlich der About-Berechtigung können weiterhin die installierte Version, den Release-Status und den Release-Link lesen.

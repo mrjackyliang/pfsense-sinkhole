@@ -29,6 +29,9 @@ final class GitHubReleaseSource implements ReleaseSource
     /** @var string @since 1.3.3 */
     public const DOWNLOAD_PREFIX = 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/download/';
 
+    /** @var int Seconds one latest-release lookup may take; asset downloads keep their own. @since 1.4.1 */
+    public const RELEASE_METADATA_TIMEOUT_SECONDS = 6;
+
     /** @var string @since 1.3.3 @private */
     private const USER_AGENT = 'pfSense-pkg-Sinkhole';
 
@@ -266,6 +269,7 @@ final class GitHubReleaseSource implements ReleaseSource
                 'X-GitHub-Api-Version: 2022-11-28',
             ],
             self::USER_AGENT,
+            timeoutSeconds: self::RELEASE_METADATA_TIMEOUT_SECONDS,
         );
 
         if ($response['started'] === false) {

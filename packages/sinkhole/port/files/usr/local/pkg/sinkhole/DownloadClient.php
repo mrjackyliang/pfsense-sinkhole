@@ -54,6 +54,7 @@ interface DownloadClient
      * @param string $userAgent - User agent to send.
      * @param string|null $destinationPath - Private file the body streams into.
      * @param int $maximumBytes - Largest accepted streamed body; 0 means no limit.
+     * @param int $timeoutSeconds - Longest the whole request may take.
      *
      * @return array{started: bool, failure: string|null, completed: bool, status: int, body: string|null, error: string, too_large: bool}
      *
@@ -65,5 +66,6 @@ interface DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array;
 }

@@ -38,6 +38,20 @@ Oppdateringslinjen viser installert versjon, nyeste kontrollerte versjon, siste 
 
 Hvis en liste-, IP- eller Bypass-oppdatering kjører, viser en installasjon fra About at den venter og starter når oppgaven er ferdig. Ventetiden er begrenset til 30 minutter.
 
+About-rettigheten er skrivebeskyttet. **Check Now** og **Update to** vises og godtas bare for en innlogget bruker med rettigheten for Sinkhole General-innstillinger eller pfSense-rettigheten `page-all`. En bruker som bare har About-rettigheten, kan fortsatt lese installert versjon, utgivelsesstatus og utgivelseslenke.
+
+Når den lagrede kontrollen er mer enn en time gammel, kontrollerer fanen About GitHub før siden lastes, slik at en nyere utgivelse vises uten å vente på neste planlagte kontroll. Bare en bruker som kan bruke **Check Now**, utløser den; en bruker som bare har About-rettigheten, ser den lagrede kontrollen.
+
+Siden kan bruke opptil omtrent 10 sekunder på å åpne mens den kontrollerer, og kontrollen oppretter ikke noe varsel. I motsetning til **Check Now** registrerer den ikke versjonen som sett, så neste planlagte kontroll gir fortsatt bjellevarselet og eventuelle eksterne varsler for den.
+
+Hvis kontrollen stoppes etter omtrent 10 sekunder, eller en annen kontroll eller installasjon allerede kjører, venter fanen 15 minutter før den kontrollerer igjen. Hvis forespørselen til GitHub mislykkes, inkludert når GitHub bruker mer enn 6 sekunder på å svare, lagres den feilen som siste kontroll, slik at fanen venter en time.
+
+Uansett åpnes siden likevel uten feil, og en lagret feil vises ved neste innlasting. Kontrollen hoppes over mens en automatisk oppdatering kjører eller ble fullført for mindre enn en time siden, og når oppdateringskontroller er satt til **Never**. Den kjører også bare når nettleseren rapporterer at fanen ble åpnet fra selve pfSense eller fra en inntastet adresse eller et bokmerke, slik at en lenke eller et bilde på et annet nettsted ikke kan starte den. Nettlesere som ikke sender denne rapporten, hopper over kontrollen; **Check Now** og den planlagte kontrollen fungerer fortsatt der.
+
+Hvis en automatisk oppdatering stopper underveis, for eksempel etter en omstart, viser fanen About **Check Now** igjen når installasjonen ikke har kommet videre på et minutt, selv når oppdateringskontroller er satt til **Never**. Den viser også "The update stopped before it finished." i stedet for den siste fremdriftsmeldingen.
+
+Å klikke på **Check Now**, neste planlagte kontroll eller kontrollen når fanen About åpnes, fjerner den stoppede oppdateringen. Den regnes som vellykket når pfSense allerede rapporterer den nye versjonen, og ellers som mislykket. Etter en feil tilbys **Update to** igjen slik at du kan prøve på nytt.
+
 <img src={aboutUpdateBar} alt="Fanen About viser en tilgjengelig Sinkhole-oppdatering med kontrollene Update og What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Verifisering før installasjon \{#verification-before-installation}
@@ -50,7 +64,9 @@ En tom installert klareringsliste betyr at ingen signatur er påkrevd, men verif
 
 ## Oppdateringslås \{#update-locking}
 
-Utgivelseskontroller og automatisk oppdatering koordineres gjennom `/var/run/sinkhole-release.lock` og venter i opptil 30 sekunder på en annen kontroll eller installasjon. En utgivelseskontroll tar aldri låsen for pakkeoppgaver og kan derfor kjøre under en liste-, IP- eller Bypass-oppdatering.
+Planlagte kontroller, **Check Now** og automatisk oppdatering koordineres gjennom `/var/run/sinkhole-release.lock` og venter i opptil 30 sekunder på en annen kontroll eller installasjon. Kontrollen når fanen About åpnes, venter ikke, men hoppes over.
+
+En utgivelseskontroll tar aldri låsen for pakkeoppgaver og kan derfor kjøre under en liste-, IP- eller Bypass-oppdatering.
 
 Automatisk oppdatering tar først utgivelseslåsen og deretter `/var/run/sinkhole-update.lock`. Hvis en liste-, IP- eller Bypass-oppdatering holder låsen for pakkeoppgaver, viser fremdriftslinjen i About ventingen i opptil 30 minutter før installasjonen mislykkes.
 
@@ -63,6 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Last ned den stabile `.sha256`-ressursen før du kjører kommandoen, og sammenlign hashverdien med pakken som beskrevet under [Installasjon](/docs/installation#verify-the-checksum). `-f` er påkrevd slik at `pkg` installerer en ny byggversjon selv om den kom fra den samme stabile URL-en.
-
-About-rettigheten er skrivebeskyttet. **Check Now** og **Update** vises og godtas bare for en innlogget bruker med rettigheten for Sinkhole General-innstillinger eller pfSense-rettigheten `page-all`. En bruker som bare har About-rettigheten, kan fortsatt lese installert versjon, utgivelsesstatus og utgivelseslenke.
-

@@ -38,6 +38,20 @@ De updatebalk toont de geïnstalleerde versie, de nieuwste gecontroleerde versie
 
 Als een lijst-, IP- of Bypass-update wordt uitgevoerd, toont een installatie vanuit About dat deze wacht en begint deze zodra die taak is voltooid. De wachttijd is beperkt tot 30 minuten.
 
+Het About-recht is alleen-lezen. **Check Now** en **Update to** worden alleen weergegeven en geaccepteerd voor een aangemelde gebruiker met het recht voor Sinkhole General-instellingen of het pfSense-recht `page-all`. Een gebruiker met alleen het About-recht kan nog steeds de geïnstalleerde versie, releasestatus en releaselink lezen.
+
+Als de opgeslagen controle meer dan een uur oud is, controleert het openen van het tabblad About GitHub voordat de pagina laadt, zodat een nieuwere release verschijnt zonder op de volgende geplande controle te wachten. Alleen een gebruiker die **Check Now** mag gebruiken, start deze; een gebruiker met alleen het About-recht ziet de opgeslagen controle.
+
+Het openen van de pagina kan tijdens de controle tot ongeveer 10 seconden duren, en de controle maakt geen melding. Anders dan **Check Now** legt deze de versie niet vast als gezien, zodat de volgende geplande controle er nog steeds de belmelding en eventuele externe meldingen voor geeft.
+
+Als de controle na ongeveer 10 seconden wordt gestopt, of als er al een andere controle of installatie loopt, wacht het tabblad 15 minuten voordat het opnieuw controleert. Als het verzoek aan GitHub mislukt, ook wanneer GitHub meer dan 6 seconden nodig heeft om te antwoorden, wordt die fout opgeslagen als laatste controle, zodat het tabblad een uur wacht.
+
+In beide gevallen opent de pagina toch zonder fout, en een opgeslagen fout verschijnt bij het volgende laden. De controle wordt overgeslagen zolang automatisch bijwerken loopt of minder dan een uur geleden is voltooid, en wanneer updatecontroles op **Never** staan. Deze wordt ook alleen uitgevoerd wanneer de browser meldt dat het tabblad vanuit pfSense zelf of via een ingetypt adres of bladwijzer is geopend, zodat een koppeling of afbeelding op een andere site de controle niet kan starten. Browsers die deze melding niet versturen, slaan de controle over; **Check Now** en de geplande controle blijven daar wel werken.
+
+Als automatisch bijwerken halverwege stopt, bijvoorbeeld na een herstart, toont het tabblad About weer **Check Now** zodra de installatie een minuut geen voortgang heeft gemaakt, ook wanneer updatecontroles op **Never** staan. Het toont ook "The update stopped before it finished." in plaats van het laatste voortgangsbericht.
+
+Klikken op **Check Now**, de volgende geplande controle of de controle bij het openen van het tabblad About ruimt de gestopte update op. Die telt als geslaagd wanneer pfSense de nieuwe versie al meldt, en anders als mislukt. Na een mislukking wordt **Update to** weer aangeboden zodat u het opnieuw kunt proberen.
+
 <img src={aboutUpdateBar} alt="Tabblad About met een beschikbare Sinkhole-update en de besturingselementen Update en What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Verificatie vóór installatie \{#verification-before-installation}
@@ -50,7 +64,9 @@ Een lege geïnstalleerde vertrouwenslijst betekent dat geen handtekening vereist
 
 ## Updatevergrendeling \{#update-locking}
 
-Releasecontroles en automatisch bijwerken worden gecoördineerd via `/var/run/sinkhole-release.lock` en wachten maximaal 30 seconden op een andere controle of installatie. Een releasecontrole neemt nooit de vergrendeling voor pakkettaken en kan daarom tijdens een lijst-, IP- of Bypass-update worden uitgevoerd.
+Geplande controles, **Check Now** en automatisch bijwerken worden gecoördineerd via `/var/run/sinkhole-release.lock` en wachten maximaal 30 seconden op een andere controle of installatie. De controle bij het openen van het tabblad About wacht niet en wordt overgeslagen.
+
+Een releasecontrole neemt nooit de vergrendeling voor pakkettaken en kan daarom tijdens een lijst-, IP- of Bypass-update worden uitgevoerd.
 
 Automatisch bijwerken neemt eerst de releasevergrendeling en daarna `/var/run/sinkhole-update.lock`. Als een lijst-, IP- of Bypass-update de vergrendeling voor pakkettaken bezit, toont de voortgangsregel in About maximaal 30 minuten de wachttijd voordat de installatie mislukt.
 
@@ -63,6 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Download voordat u deze uitvoert de stabiele `.sha256`-asset en vergelijk de hash met het pakket zoals beschreven in [Installatie](/docs/installation#verify-the-checksum). De vlag `-f` is vereist, zodat `pkg` een nieuwe build installeert, zelfs wanneer deze vanaf dezelfde stabiele URL kwam.
-
-Het About-recht is alleen-lezen. **Check Now** en **Update** worden alleen weergegeven en geaccepteerd voor een aangemelde gebruiker met het recht voor Sinkhole General-instellingen of het pfSense-recht `page-all`. Een gebruiker met alleen het About-recht kan nog steeds de geïnstalleerde versie, releasestatus en releaselink lezen.
-

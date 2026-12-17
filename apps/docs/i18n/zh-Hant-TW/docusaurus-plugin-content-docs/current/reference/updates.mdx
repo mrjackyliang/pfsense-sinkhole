@@ -38,6 +38,20 @@ Sinkhole 可以檢查其 GitHub 版本、通過 pfSense 發出通知，並從 Ab
 
 如果清單、IP 或 Bypass 更新正在執行，從 About 啟動的安裝會顯示等待狀態，並在該工作完成後開始。等待時間最多為 30 分鐘。
 
+About 權限為唯讀。僅當已登入使用者具有 Sinkhole General 設定權限或 pfSense 的 `page-all` 權限時，才會顯示並接受 **Check Now** 和 **Update to** 操作。只有 About 權限的使用者仍可檢視已安裝版本、發行狀態和發行連結。
+
+如果儲存的檢查已超過一小時，開啟 About 選項卡時會在頁面載入前檢查 GitHub，因此無需等待下一次計劃檢查即可顯示較新版本。只有可以使用 **Check Now** 的使用者會觸發此檢查；只有 About 權限的使用者看到的是儲存的檢查結果。
+
+檢查期間，頁面最多可能需要約 10 秒才能開啟，且此檢查不建立通知。與 **Check Now** 不同，它不會將版本記錄為已查看，因此下一次計劃檢查仍會為該版本發出鈴鐺通知和任何遠端通知。
+
+如果檢查在約 10 秒後被停止，或者另一項檢查或安裝已在執行，該選項卡會等待 15 分鐘後再重新檢查。如果對 GitHub 的請求失敗（包括 GitHub 回應超過 6 秒的情況），該錯誤會被儲存為上次檢查結果，因此該選項卡會等待一小時。
+
+無論哪種情況，頁面仍會正常開啟且不顯示錯誤，已儲存的失敗結果會在下次載入時顯示。當自更新正在執行或完成未滿一小時，以及更新檢查設定為 **Never** 時，會略過此檢查。此外，僅當瀏覽器回報該選項卡是從 pfSense 本身、手動輸入的網址或書籤開啟時才會執行此檢查，因此其他網站上的連結或圖片無法觸發它。不傳送此回報的瀏覽器會略過此檢查；**Check Now** 和計劃檢查在這些瀏覽器中仍可正常運作。
+
+如果自更新中途停止（例如重新開機後），在安裝一分鐘沒有進展後，即使更新檢查設定為 **Never**，About 選項卡也會再次顯示 **Check Now**。它還會顯示「The update stopped before it finished.」，而不是最後一則進度訊息。
+
+點擊 **Check Now**、下一次計劃檢查或開啟 About 選項卡時的檢查都會清除已停止的更新。如果 pfSense 已回報新版本，則記為成功，否則記為失敗。失敗後會再次提供 **Update to**，以便你重試。
+
 <img src={aboutUpdateBar} alt="About 選項卡顯示可用的 Sinkhole 更新以及 Update 和 What's New 控件" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## 安裝前驗證 \{#verification-before-installation}
@@ -50,7 +64,9 @@ Sinkhole 可以檢查其 GitHub 版本、通過 pfSense 發出通知，並從 Ab
 
 ## 更新鎖定 \{#update-locking}
 
-版本檢查和自更新透過 `/var/run/sinkhole-release.lock` 協調，並最多等待另一項檢查或安裝 30 秒。版本檢查從不取得套件工作鎖，因此可以在清單、IP 或 Bypass 更新期間執行。
+計劃檢查、**Check Now** 和自更新透過 `/var/run/sinkhole-release.lock` 協調，並最多等待另一項檢查或安裝 30 秒。開啟 About 選項卡時的檢查不會等待，而是直接略過。
+
+版本檢查從不取得套件工作鎖，因此可以在清單、IP 或 Bypass 更新期間執行。
 
 自更新先取得版本鎖，再取得 `/var/run/sinkhole-update.lock`。如果清單、IP 或 Bypass 更新持有套件工作鎖，About 進度列會顯示最長 30 分鐘的等待狀態，之後安裝失敗。
 
@@ -63,5 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 執行前，請下載穩定的 `.sha256` 資源，並按照[安裝](/docs/installation#verify-the-checksum)中的說明將其哈希值與套件進行比較。`-f` 是必需的，以便 `pkg` 即使從同一個穩定 URL 獲取，也能安裝新構建。
-
-About 權限為唯讀。僅當已登入使用者具有 Sinkhole General 設定權限或 pfSense 的 `page-all` 權限時，才會顯示並接受 **Check Now** 和 **Update** 操作。只有 About 權限的使用者仍可檢視已安裝版本、發行狀態和發行連結。

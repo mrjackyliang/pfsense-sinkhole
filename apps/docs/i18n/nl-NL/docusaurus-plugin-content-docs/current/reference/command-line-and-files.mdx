@@ -28,12 +28,13 @@ Gebruik de vaste opdracht `/usr/local/sbin/sinkhole` voor diagnostiek en voor de
 | `sinkhole --redirect-check`            | Stemt gewenste gewone DNS-omleidingsregels en de onafhankelijk geladen Bypass- en IP-ankers af.          |
 | `sinkhole --check-updates`             | Controleert de nieuwste GitHub-release en synchroniseert de geplande updatemelding.                      |
 | `sinkhole --check-updates --no-notice` | Controleert de release zonder melding en legt een nieuwere versie vast als gemeld.                       |
+| `sinkhole --check-updates --page-load` | Als `--no-notice`, maar legt niets vast als gemeld; overgeslagen tijdens een controle of installatie.    |
 | `sinkhole --self-update`               | Wacht op een lijst-, IP- of Bypass-update en verifieert en installeert daarna de release in de wachtrij. |
 | `sinkhole --help`                      | Drukt de ondersteunde gebruiksregel af.                                                                  |
 
-Gebruik het geïnstalleerde pad in automatisering, bijvoorbeeld `/usr/local/sbin/sinkhole --refresh-clients`. De modi sluiten elkaar uit en `--no-notice` is alleen geldig met `--check-updates`.
+Gebruik het geïnstalleerde pad in automatisering, bijvoorbeeld `/usr/local/sbin/sinkhole --refresh-clients`. De modi sluiten elkaar uit, en `--no-notice` en `--page-load` zijn alleen geldig met `--check-updates` en kunnen niet samen worden gebruikt.
 
-Releasecontroles wachten maximaal 30 seconden op de releasevergrendeling en nemen de vergrendeling voor pakkettaken niet. Automatisch bijwerken neemt eerst de releasevergrendeling en wacht daarna maximaal 30 minuten tot een actieve DNS-, Bypass- of IP-lijstupdate de vergrendeling voor pakkettaken vrijgeeft.
+Geplande controles en controles met `--no-notice` wachten maximaal 30 seconden op de releasevergrendeling, controles met `--page-load` wachten niet, en geen enkele controle neemt de vergrendeling voor pakkettaken. Automatisch bijwerken neemt eerst de releasevergrendeling en wacht daarna maximaal 30 minuten tot een actieve DNS-, Bypass- of IP-lijstupdate de vergrendeling voor pakkettaken vrijgeeft.
 
 ## Permanente bestanden onder `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Releasecontroles wachten maximaal 30 seconden op de releasevergrendeling en neme
 | `state.json`                            | Permanente status van compilatie, uitrol, eerdere Resolver-instelling, schema en verwijdering.      |
 | `updates.json`                          | Status van de controle op de nieuwste release en ontdubbeling van meldingen.                        |
 | `update-status.json`                    | Voortgang van de losgekoppelde automatische pakketupdate.                                           |
+| `page-recheck.json`                     | Starttijd van de laatste releasecontrole bij het openen van het tabblad About.                      |
 | `safesearch-targets.json`               | Laatste geldige adressen van veilige hosts voor SafeSearch.                                         |
 | `unbound/sinkhole/`                     | Optionele permanente spiegel van de huidige gecompileerde generatie voor herstel van de RAM-schijf. |
 | `unbound/sinkhole.d/`                   | Optionele permanente spiegel van de opslag voor gecompileerde generaties.                           |

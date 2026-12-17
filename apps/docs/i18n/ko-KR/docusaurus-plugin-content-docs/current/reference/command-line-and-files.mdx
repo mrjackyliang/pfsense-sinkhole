@@ -28,12 +28,13 @@ tags:
 | `sinkhole --redirect-check`            | 원하는 일반 DNS 리디렉션 규칙과 독립적으로 로드된 Bypass 및 IP 앵커를 조정합니다.      |
 | `sinkhole --check-updates`             | 최신 GitHub 릴리스를 확인하고 예약 업데이트 알림을 동기화합니다.                   |
 | `sinkhole --check-updates --no-notice` | 알림 없이 릴리스를 확인하고 새 버전을 이미 알린 것으로 기록합니다.                    |
+| `sinkhole --check-updates --page-load` | `--no-notice`와 같지만 알림 기록을 남기지 않고, 다른 확인이나 설치 중에는 건너뜁니다. |
 | `sinkhole --self-update`               | 실행 중인 목록, IP 또는 Bypass 업데이트를 기다린 후 대기 중인 릴리스를 검증하고 설치합니다. |
 | `sinkhole --help`                      | 지원되는 사용법 줄을 출력합니다.                                        |
 
-자동화에서는 `/usr/local/sbin/sinkhole --refresh-clients`와 같이 설치된 경로를 사용합니다. 모드는 상호 배타적이며 `--no-notice`는 `--check-updates`와 함께 사용할 때만 유효합니다.
+자동화에서는 `/usr/local/sbin/sinkhole --refresh-clients`와 같이 설치된 경로를 사용합니다. 모드는 상호 배타적이며 `--no-notice`와 `--page-load`는 각각 `--check-updates`와 함께 사용할 때만 유효하고 서로 함께 쓸 수 없습니다.
 
-릴리스 확인은 릴리스 잠금을 최대 30초 동안 기다리며 패키지 작업 잠금을 사용하지 않습니다. 자체 업데이트는 릴리스 잠금을 먼저 획득한 다음 실행 중인 DNS, Bypass 또는 IP 목록 업데이트가 패키지 작업 잠금을 해제할 때까지 최대 30분 동안 기다립니다.
+예약 확인과 `--no-notice` 확인은 릴리스 잠금을 최대 30초 동안 기다리고, `--page-load` 확인은 기다리지 않으며, 어떤 확인도 패키지 작업 잠금을 사용하지 않습니다. 자체 업데이트는 릴리스 잠금을 먼저 획득한 다음 실행 중인 DNS, Bypass 또는 IP 목록 업데이트가 패키지 작업 잠금을 해제할 때까지 최대 30분 동안 기다립니다.
 
 ## `/cf/conf/sinkhole`의 영구 파일 \{#persistent-files}
 
@@ -48,6 +49,7 @@ tags:
 | `state.json`                            | 컴파일, 배포, 이전 Resolver 설정, 일정 및 제거의 영구 상태입니다. |
 | `updates.json`                          | 최신 릴리스 확인 및 알림 중복 제거 상태입니다.                 |
 | `update-status.json`                    | 분리된 패키지 자체 업데이트 진행 상태입니다.                   |
+| `page-recheck.json`                     | About 탭을 열 때 마지막 릴리스 확인을 시작한 시간입니다.       |
 | `safesearch-targets.json`               | SafeSearch용 안전 호스트의 마지막 정상 주소입니다.           |
 | `unbound/sinkhole/`                     | RAM 디스크 복원을 위한 현재 컴파일 세대의 선택적 영구 미러입니다.     |
 | `unbound/sinkhole.d/`                   | 컴파일된 세대 저장소의 선택적 영구 미러입니다.                  |

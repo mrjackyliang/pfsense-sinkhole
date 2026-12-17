@@ -38,6 +38,20 @@ La barre de mise à jour affiche la version installée, la dernière version con
 
 Si une mise à jour de listes, IP ou Bypass est en cours, une installation depuis About affiche son attente et commence à la fin de cette tâche. L’attente est limitée à 30 minutes.
 
+Le privilège About est en lecture seule. **Check Now** et **Update to** ne sont affichés et acceptés que pour un utilisateur connecté disposant du privilège des réglages General de Sinkhole ou du privilège pfSense `page-all`. Un utilisateur qui ne possède que le privilège About peut toujours consulter la version installée, l’état de la version et le lien de la version.
+
+Lorsque le contrôle enregistré date de plus d’une heure, l’ouverture de l’onglet About vérifie GitHub avant le chargement de la page, afin qu’une version plus récente apparaisse sans attendre le prochain contrôle planifié. Seul un utilisateur autorisé à utiliser **Check Now** le déclenche ; un utilisateur qui ne possède que le privilège About voit le contrôle enregistré.
+
+L’ouverture de la page peut prendre jusqu’à environ 10 secondes pendant ce contrôle, qui ne dépose aucun avis. Contrairement à **Check Now**, il n’enregistre pas la version comme vue, donc le prochain contrôle planifié dépose toujours l’avis de la cloche et toute notification distante pour elle.
+
+Si le contrôle est arrêté après environ 10 secondes, ou qu’un autre contrôle ou une installation est déjà en cours, l’onglet attend 15 minutes avant de revérifier. Si la requête vers GitHub échoue, y compris lorsque GitHub met plus de 6 secondes à répondre, cette erreur est enregistrée comme dernier contrôle, donc l’onglet attend une heure.
+
+Dans les deux cas, la page s’ouvre quand même sans erreur, et un échec enregistré s’affiche au chargement suivant. Ce contrôle est ignoré pendant qu’une mise à jour automatique est en cours ou si elle s’est terminée il y a moins d’une heure, ainsi que lorsque les contrôles de mise à jour sont réglés sur **Never**. Il ne s’exécute aussi que lorsque le navigateur indique que l’onglet a été ouvert depuis pfSense lui-même ou depuis une adresse saisie ou un favori, afin qu’un lien ou une image sur un autre site ne puisse pas le déclencher. Les navigateurs qui n’envoient pas cette indication ignorent le contrôle ; **Check Now** et le contrôle planifié y fonctionnent toujours.
+
+Si une mise à jour automatique s’arrête en cours de route, par exemple après un redémarrage, l’onglet About affiche de nouveau **Check Now** dès que l’installation n’a plus progressé depuis une minute, même lorsque les contrôles de mise à jour sont réglés sur **Never**. Il affiche aussi "The update stopped before it finished." au lieu du dernier message de progression.
+
+Cliquer sur **Check Now**, le prochain contrôle planifié ou le contrôle à l’ouverture de l’onglet About efface la mise à jour arrêtée. Elle compte comme réussie lorsque pfSense indique déjà la nouvelle version, et comme échouée sinon. Après un échec, **Update to** est de nouveau proposé pour que vous puissiez réessayer.
+
 <img src={aboutUpdateBar} alt="Onglet About affichant une mise à jour Sinkhole disponible avec les commandes Update et What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Vérification avant l’installation \{#verification-before-installation}
@@ -50,7 +64,9 @@ Une liste de confiance installée vide signifie qu’aucune signature n’est ex
 
 ## Verrouillage des mises à jour \{#update-locking}
 
-Les contrôles de version et la mise à jour automatique se coordonnent avec `/var/run/sinkhole-release.lock` et attendent jusqu’à 30 secondes un autre contrôle ou une autre installation. Un contrôle de version ne prend jamais le verrou des tâches du paquet et peut donc s’exécuter pendant une mise à jour de listes, IP ou Bypass.
+Les contrôles planifiés, **Check Now** et la mise à jour automatique se coordonnent avec `/var/run/sinkhole-release.lock` et attendent jusqu’à 30 secondes un autre contrôle ou une autre installation. Le contrôle lancé à l’ouverture de l’onglet About n’attend pas : il est ignoré.
+
+Un contrôle de version ne prend jamais le verrou des tâches du paquet et peut donc s’exécuter pendant une mise à jour de listes, IP ou Bypass.
 
 La mise à jour automatique prend d’abord le verrou de version, puis `/var/run/sinkhole-update.lock`. Si une mise à jour de listes, IP ou Bypass détient le verrou des tâches du paquet, la ligne de progression d’About affiche l’attente pendant 30 minutes au maximum avant l’échec de l’installation.
 
@@ -63,5 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Avant de l’exécuter, téléchargez la ressource `.sha256` stable et comparez son empreinte à celle du paquet comme décrit dans [Installation](/docs/installation#verify-the-checksum). `-f` est obligatoire afin que `pkg` installe une nouvelle construction même si elle provient de la même URL stable.
-
-Le privilège About est en lecture seule. **Check Now** et **Update** ne sont affichés et acceptés que pour un utilisateur connecté disposant du privilège des réglages General de Sinkhole ou du privilège pfSense `page-all`. Un utilisateur qui ne possède que le privilège About peut toujours consulter la version installée, l’état de la version et le lien de la version.

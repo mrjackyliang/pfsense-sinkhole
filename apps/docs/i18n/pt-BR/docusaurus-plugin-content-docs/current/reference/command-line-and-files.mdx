@@ -28,12 +28,13 @@ Use o comando fixo `/usr/local/sbin/sinkhole` para diagnóstico e para os mesmos
 | `sinkhole --redirect-check`            | Reconcilia as regras desejadas de redirecionamento de DNS comum e as âncoras Bypass e IP carregadas separadamente. |
 | `sinkhole --check-updates`             | Verifica a versão mais recente no GitHub e sincroniza o aviso agendado de atualização.                             |
 | `sinkhole --check-updates --no-notice` | Verifica a versão sem criar aviso e registra uma versão nova como notificada.                                      |
+| `sinkhole --check-updates --page-load` | Como `--no-notice`, mas não registra nada como notificado; ignorado durante outra verificação ou instalação.       |
 | `sinkhole --self-update`               | Aguarda uma atualização de listas, IP ou Bypass e depois verifica e instala a versão na fila.                      |
 | `sinkhole --help`                      | Imprime a linha de uso aceita.                                                                                     |
 
-Use o caminho instalado na automação, por exemplo, `/usr/local/sbin/sinkhole --refresh-clients`. Os modos são mutuamente exclusivos e `--no-notice` só é válido com `--check-updates`.
+Use o caminho instalado na automação, por exemplo, `/usr/local/sbin/sinkhole --refresh-clients`. Os modos são mutuamente exclusivos, e `--no-notice` e `--page-load` só são válidos com `--check-updates` e não podem ser combinados.
 
-As verificações de versões aguardam até 30 segundos pelo lock de versões e não adquirem o lock das tarefas do pacote. A autoatualização adquire primeiro o lock de versões e depois aguarda até 30 minutos para uma atualização de listas DNS, Bypass ou IP liberar o lock das tarefas do pacote.
+As verificações agendadas e as feitas com `--no-notice` aguardam até 30 segundos pelo lock de versões, as feitas com `--page-load` não aguardam e nenhuma verificação adquire o lock das tarefas do pacote. A autoatualização adquire primeiro o lock de versões e depois aguarda até 30 minutos para uma atualização de listas DNS, Bypass ou IP liberar o lock das tarefas do pacote.
 
 ## Arquivos persistentes em `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ As verificações de versões aguardam até 30 segundos pelo lock de versões e 
 | `state.json`                            | Estado persistente de compilação, implantação, configuração anterior do Resolver, programação e remoção. |
 | `updates.json`                          | Estado da verificação da versão mais recente e da eliminação de avisos duplicados.                       |
 | `update-status.json`                    | Progresso separado da atualização do próprio pacote.                                                     |
+| `page-recheck.json`                     | Horário de início da última verificação de versão ao abrir a aba About.                                  |
 | `safesearch-targets.json`               | Últimos endereços válidos dos hosts seguros do SafeSearch.                                               |
 | `unbound/sinkhole/`                     | Espelho persistente opcional da geração compilada atual para restauração em disco RAM.                   |
 | `unbound/sinkhole.d/`                   | Espelho persistente opcional do armazenamento das gerações compiladas.                                   |

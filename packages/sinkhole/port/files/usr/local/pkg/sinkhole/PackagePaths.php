@@ -47,6 +47,16 @@ final class PackagePaths
     public const UPDATE_STATUS_FILE = self::PERSISTENT_DIRECTORY . '/update-status.json';
 
     /**
+     * Package Paths - Recheck Attempt File.
+     *
+     * The About page saves when it last rechecked releases on opening, so a check
+     * that runs out of time makes the next page loads wait instead of retrying.
+     *
+     * @since 1.4.1
+     */
+    public const RECHECK_ATTEMPT_FILE = self::PERSISTENT_DIRECTORY . '/page-recheck.json';
+
+    /**
      * Package Paths - Runtime Root Directory.
      *
      * Unbound treats this directory as its chroot root at run time.
@@ -99,6 +109,16 @@ final class PackagePaths
      * @since 1.3.0
      */
     public const MANUAL_UPDATE_CHECK_COMMAND = self::UPDATE_CHECK_COMMAND . ' --no-notice';
+
+    /**
+     * Package Paths - Page Load Update Check Command.
+     *
+     * The About page checks releases when it opens without a notice, without
+     * marking the release as seen, and without waiting for the release lock.
+     *
+     * @since 1.4.1
+     */
+    public const PAGE_LOAD_UPDATE_CHECK_COMMAND = self::UPDATE_CHECK_COMMAND . ' --page-load';
 
     /**
      * Package Paths - Self Update Command.
@@ -331,6 +351,15 @@ final class PackagePaths
      * @since 1.0.0
      */
     public readonly string $updateStatusFile;
+
+    /**
+     * Package Paths - Recheck Attempt File Instance.
+     *
+     * @var string
+     *
+     * @since 1.4.1
+     */
+    public readonly string $recheckAttemptFile;
 
     /**
      * Package Paths - Mirror Root Directory.
@@ -664,6 +693,8 @@ final class PackagePaths
             ?? $this->persistentDirectory . '/updates.json';
         $this->updateStatusFile = $overrides['update_status_file']
             ?? $this->persistentDirectory . '/update-status.json';
+        $this->recheckAttemptFile = $overrides['recheck_attempt_file']
+            ?? $this->persistentDirectory . '/page-recheck.json';
         $this->mirrorRootDirectory = $overrides['mirror_root_directory']
             ?? $this->persistentDirectory . '/unbound';
         $this->mirrorStorageDirectory = $overrides['mirror_storage_directory']

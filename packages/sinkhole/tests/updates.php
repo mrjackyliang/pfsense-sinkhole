@@ -145,6 +145,24 @@ if (!function_exists('close_notice')) {
     }
 }
 
+if (!function_exists('set_curlproxy')) {
+    /**
+     * Sinkhole Update Test - Set Curl Proxy.
+     *
+     * Leaves one cURL handle without a proxy, as on a firewall with none set, so
+     * the real download client can reach a local test server.
+     *
+     * @param mixed $curlHandle - cURL handle.
+     *
+     * @return void
+     *
+     * @since 1.4.1
+     */
+    function set_curlproxy(mixed $curlHandle): void
+    {
+    }
+}
+
 /**
  * Sinkhole Update Test - Assert Failure.
  *
@@ -431,7 +449,7 @@ function sinkholeUpdateRelease(bool $withDigest = true, bool $withSignature = tr
  */
 final class SinkholeUpdateReleaseDownloadClient implements DownloadClient
 {
-    /** @var list<array{url: string, headers: list<string>, user_agent: string, destination: string|null, maximum_bytes: int}> @since 1.3.3 */
+    /** @var list<array{url: string, headers: list<string>, user_agent: string, destination: string|null, maximum_bytes: int, timeout_seconds: int}> @since 1.3.3 */
     public array $requests = [];
 
     /** @var array Next request result. @since 1.3.3 */
@@ -466,6 +484,7 @@ final class SinkholeUpdateReleaseDownloadClient implements DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array {
         $this->requests[] = [
             'url' => $url,
@@ -473,6 +492,7 @@ final class SinkholeUpdateReleaseDownloadClient implements DownloadClient
             'user_agent' => $userAgent,
             'destination' => $destinationPath,
             'maximum_bytes' => $maximumBytes,
+            'timeout_seconds' => $timeoutSeconds,
         ];
 
         if ($destinationPath !== null && $this->response['started'] === true) {
@@ -587,6 +607,741 @@ $cases = [
         sinkholeTestAssertSame(['17', '4', '*', '*', '2'], UpdateManager::cronFields('weekly', $schedule), 'Weekly must use the stable weekday.');
         sinkholeTestAssertSame(['17', '4', '23', '*', '*'], UpdateManager::cronFields('monthly', $schedule), 'Monthly must use the stable month day.');
         sinkholeTestAssertSame(null, UpdateManager::cronFields('never', $schedule), 'Never must remove scheduled checks.');
+    },
+    'saved checks older than one hour are stale' => static function (): void {
+        $now = 1700000000;
+        $maximumAge = UpdateManager::RECHECK_MAX_AGE_SECONDS;
+
+        sinkholeTestAssertSame(3600, $maximumAge, 'The About tab must recheck once the saved check is more than one hour old.');
+        sinkholeTestAssertSame(true, UpdateManager::isCheckStale(null, $now), 'A missing check time must be stale.');
+        sinkholeTestAssertSame(true, UpdateManager::isCheckStale('', $now), 'An empty check time must be stale.');
+        sinkholeTestAssertSame(true, UpdateManager::isCheckStale('not a date', $now), 'An unparseable check time must be stale.');
+        sinkholeTestAssertSame(
+            false,
+            UpdateManager::isCheckStale(gmdate(DATE_ATOM, $now - 60), $now),
+            'A check from one minute ago must be fresh.',
+        );
+        sinkholeTestAssertSame(
+            false,
+            UpdateManager::isCheckStale(gmdate(DATE_ATOM, $now - $maximumAge), $now),
+            'A check exactly at the maximum age must still be fresh.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::isCheckStale(gmdate(DATE_ATOM, $now - $maximumAge - 1), $now),
+            'A check older than the maximum age must be stale.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::isCheckStale(gmdate(DATE_ATOM, $now + 3600), $now),
+            'A check time in the future must be stale so a clock correction cannot hide new releases.',
+        );
+    },
+    'opening About rechecks a stale check only when allowed' => static function (): void {
+        $now = 1700000000;
+        $maximumAge = UpdateManager::RECHECK_MAX_AGE_SECONDS;
+        $recentFinish = gmdate(DATE_ATOM, $now - 60);
+        $oldFinish = gmdate(DATE_ATOM, $now - $maximumAge - 1);
+        $fetchSiteCases = [
+            'the page itself' => ['fetchSite' => 'same-origin', 'expected' => true],
+            'a typed address, bookmark, or new tab' => ['fetchSite' => 'none', 'expected' => true],
+            'another site' => ['fetchSite' => 'cross-site', 'expected' => false],
+            'a sibling subdomain' => ['fetchSite' => 'same-site', 'expected' => false],
+            'a browser that sends no Sec-Fetch-Site header' => ['fetchSite' => null, 'expected' => false],
+            'an empty Sec-Fetch-Site header' => ['fetchSite' => '', 'expected' => false],
+            'an unknown Sec-Fetch-Site value' => ['fetchSite' => 'SAME-ORIGIN', 'expected' => false],
+        ];
+
+        foreach ($fetchSiteCases as $reason => $case) {
+            sinkholeTestAssertSame(
+                $case['expected'],
+                UpdateManager::isTrustedFetchSite($case['fetchSite']),
+                sprintf('A request from %s must %s.', $reason, $case['expected'] ? 'count as trusted' : 'not count as trusted'),
+            );
+        }
+
+        $arguments = [
+            'updatesAvailable' => true,
+            'canManageUpdates' => true,
+            'requestMethod' => 'GET',
+            'fetchSite' => 'same-origin',
+            'actionError' => null,
+            'status' => null,
+            'checkFrequency' => 'weekly',
+            'checkedAt' => $oldFinish,
+            'lastAttemptAt' => null,
+            'now' => $now,
+        ];
+
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::shouldRecheckOnLoad(...$arguments),
+            'A stale check on a plain page load must recheck.',
+        );
+
+        $runs = [
+            'update checks are daily' => ['checkFrequency' => 'daily'],
+            'update checks are monthly' => ['checkFrequency' => 'monthly'],
+            'a failed self-update finished more than an hour ago' => ['status' => ['state' => 'failed', 'finished_at' => $oldFinish]],
+            'a successful self-update finished more than an hour ago' => ['status' => ['state' => 'succeeded', 'finished_at' => $oldFinish]],
+            'a finished self-update has no finish time' => ['status' => ['state' => 'failed', 'finished_at' => null, 'updated_at' => null]],
+            'a finished self-update has an unreadable finish time' => ['status' => ['state' => 'succeeded', 'finished_at' => 'not a date']],
+            'the last page-load attempt is just over 15 minutes old' => ['lastAttemptAt' => gmdate(DATE_ATOM, $now - 901)],
+            'the last page-load attempt time is unreadable' => ['lastAttemptAt' => 'not a date'],
+            'the last page-load attempt time is in the future' => ['lastAttemptAt' => gmdate(DATE_ATOM, $now + 60)],
+            'a running self-update stopped saving progress' => ['status' => ['state' => 'running', 'finished_at' => null, 'updated_at' => $oldFinish]],
+            'a running self-update has no progress time' => ['status' => ['state' => 'running', 'finished_at' => null, 'updated_at' => null]],
+            'the tab was opened from a typed address or bookmark' => ['fetchSite' => 'none'],
+        ];
+
+        foreach ($runs as $reason => $runArguments) {
+            sinkholeTestAssertSame(
+                true,
+                UpdateManager::shouldRecheckOnLoad(...($runArguments + $arguments)),
+                'A stale check must recheck when ' . $reason . '.',
+            );
+        }
+
+        $skips = [
+            'updates are unavailable' => ['updatesAvailable' => false],
+            'the user may only view About' => ['canManageUpdates' => false],
+            'the request is a POST' => ['requestMethod' => 'POST'],
+            'another site sent the request' => ['fetchSite' => 'cross-site'],
+            'a sibling subdomain sent the request' => ['fetchSite' => 'same-site'],
+            'the browser sent no Sec-Fetch-Site header' => ['fetchSite' => null],
+            'an update action already failed' => ['actionError' => 'The update check failed.'],
+            'update checks are set to Never' => ['checkFrequency' => 'never'],
+            'the saved check is fresh' => ['checkedAt' => $recentFinish],
+            'a self-update saved progress less than a minute ago' => ['status' => ['state' => 'running', 'finished_at' => null, 'updated_at' => gmdate(DATE_ATOM, $now - 30)]],
+            'a self-update status has an unknown state' => ['status' => ['state' => 'unknown', 'finished_at' => $oldFinish]],
+            'a failed self-update finished less than an hour ago' => ['status' => ['state' => 'failed', 'finished_at' => $recentFinish]],
+            'a successful self-update finished less than an hour ago' => ['status' => ['state' => 'succeeded', 'finished_at' => $recentFinish]],
+            'a finished self-update has only a recent update time' => ['status' => ['state' => 'failed', 'finished_at' => null, 'updated_at' => $recentFinish]],
+            'the page tried a recheck one minute ago' => ['lastAttemptAt' => gmdate(DATE_ATOM, $now - 60)],
+            'the page tried a recheck just under 15 minutes ago' => ['lastAttemptAt' => gmdate(DATE_ATOM, $now - 899)],
+        ];
+
+        foreach ($skips as $reason => $skipArguments) {
+            sinkholeTestAssertSame(
+                false,
+                UpdateManager::shouldRecheckOnLoad(...($skipArguments + $arguments)),
+                'A page load must not recheck when ' . $reason . '.',
+            );
+        }
+
+        sinkholeTestAssertSame(
+            false,
+            UpdateManager::shouldRecheckOnLoad(...([
+                'canManageUpdates' => false,
+                'checkedAt' => null,
+            ] + $arguments)),
+            'A user who may only view About must not recheck even when no check was ever saved.',
+        );
+    },
+    'a release lookup that never answers fails before the About recheck limit' => static function (): void {
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::RELEASE_METADATA_TIMEOUT_SECONDS < UpdateManager::RECHECK_TIMEOUT_SECONDS,
+            'A release lookup must give up before the About tab stops its recheck, so the failure is saved.',
+        );
+        sinkholeTestAssertSame(
+            6,
+            UpdateManager::RELEASE_METADATA_TIMEOUT_SECONDS,
+            'A release lookup must give up after 6 seconds, leaving the 10-second About tab recheck time to save the failure.',
+        );
+
+        $server = stream_socket_server('tcp://127.0.0.1:0', $serverErrorCode, $serverErrorMessage);
+
+        if ($server === false) {
+            throw new RuntimeException('Could not start the unresponsive release server: ' . $serverErrorMessage);
+        }
+
+        $root = sinkholeTestTemporaryDirectory();
+
+        try {
+            $manager = new UpdateManager(
+                installedVersion: '2.0.0',
+                releaseSource: new GitHubReleaseSource(
+                    releasesApi: 'http://' . stream_socket_get_name($server, false) . '/releases/latest',
+                ),
+                updatesFile: $root . '/updates.json',
+                statusFile: $root . '/update-status.json',
+                signingKeysFile: $root . '/missing.pub',
+            );
+            $startedAt = microtime(true);
+            $failure = null;
+
+            try {
+                $manager->check(false, false);
+            } catch (RuntimeException $runtimeException) {
+                $failure = $runtimeException;
+            }
+
+            $elapsed = microtime(true) - $startedAt;
+            $state = UpdateManager::readUpdatesState($root . '/updates.json');
+
+            sinkholeTestAssertSame(true, $failure instanceof RuntimeException, 'A release lookup that never answers must fail.');
+            sinkholeTestAssertSame(
+                true,
+                $elapsed < UpdateManager::RECHECK_TIMEOUT_SECONDS,
+                sprintf('A release lookup that never answers must give up within the About tab limit, not after %.1f seconds.', $elapsed),
+            );
+            sinkholeTestAssertSame(
+                true,
+                str_starts_with((string) $state['last_error'], Translator::translate('update_connection_failed', [''])),
+                'A timed-out release lookup must save its error.',
+            );
+            sinkholeTestAssertSame(
+                false,
+                UpdateManager::isCheckStale($state['checked_at'], time()),
+                'A timed-out release lookup must save its attempt time so page loads back off for an hour.',
+            );
+        } finally {
+            fclose($server);
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'the About tab shows only the update buttons a status allows' => static function (): void {
+        $now = 1700000000;
+        $recentFinish = gmdate(DATE_ATOM, $now - 60);
+        $stoppedStatus = [
+            'state' => 'running',
+            'version' => '2.1.0',
+            'finished_at' => null,
+            'updated_at' => gmdate(DATE_ATOM, $now - UpdateManager::RECHECK_MAX_AGE_SECONDS - 1),
+        ];
+        $cases = [
+            'an install stopped partway while a newer release is offered' => [
+                'status' => $stoppedStatus,
+                'updateAvailable' => true,
+                'expected' => ['updateTo' => false, 'checkNow' => true],
+            ],
+            'an install stopped partway and no newer release is known' => [
+                'status' => $stoppedStatus,
+                'updateAvailable' => false,
+                'expected' => ['updateTo' => false, 'checkNow' => true],
+            ],
+            'a live install is slow or waiting and still holds the release lock' => [
+                'status' => $stoppedStatus,
+                'updateAvailable' => true,
+                'releaseLockFree' => false,
+                'expected' => ['updateTo' => false, 'checkNow' => false],
+            ],
+            'a live install holds the release lock and no newer release is known' => [
+                'status' => $stoppedStatus,
+                'updateAvailable' => false,
+                'releaseLockFree' => false,
+                'expected' => ['updateTo' => false, 'checkNow' => false],
+            ],
+            'an install saved progress less than a minute ago' => [
+                'status' => ['state' => 'running', 'version' => '2.1.0', 'finished_at' => null, 'updated_at' => gmdate(DATE_ATOM, $now - 30)],
+                'updateAvailable' => true,
+                'expected' => ['updateTo' => false, 'checkNow' => false],
+            ],
+            'no install has run and a newer release is offered' => [
+                'status' => null,
+                'updateAvailable' => true,
+                'expected' => ['updateTo' => true, 'checkNow' => false],
+            ],
+            'no install has run and the package is current' => [
+                'status' => null,
+                'updateAvailable' => false,
+                'expected' => ['updateTo' => false, 'checkNow' => true],
+            ],
+            'an install just succeeded' => [
+                'status' => ['state' => 'succeeded', 'finished_at' => $recentFinish],
+                'updateAvailable' => true,
+                'expected' => ['updateTo' => false, 'checkNow' => true],
+            ],
+            'an install failed' => [
+                'status' => ['state' => 'failed', 'finished_at' => $recentFinish],
+                'updateAvailable' => true,
+                'expected' => ['updateTo' => true, 'checkNow' => false],
+            ],
+        ];
+
+        foreach ($cases as $reason => $case) {
+            sinkholeTestAssertSame(
+                $case['expected'],
+                UpdateManager::updateActions(
+                    $case['status'],
+                    $case['updateAvailable'],
+                    $case['releaseLockFree'] ?? true,
+                    $now,
+                ),
+                'The About tab must show the right update buttons when ' . $reason . '.',
+            );
+        }
+
+        $displayStoppedStatus = $stoppedStatus + ['message' => 'Downloading version 2.1.0 and its checksum data.'];
+        $displayFreshStatus = ['state' => 'running', 'version' => '2.1.0', 'finished_at' => null, 'updated_at' => gmdate(DATE_ATOM, $now - 30)];
+        $displayFailedStatus = ['state' => 'failed', 'message' => 'The package checksum did not match.', 'finished_at' => $recentFinish];
+        $displayCases = [
+            'a stopped install no longer holds the release lock' => [
+                'status' => $displayStoppedStatus,
+                'releaseLockFree' => true,
+                'expected' => [
+                    'state' => 'failed',
+                    'message' => Translator::translate('update_stopped_before_finish'),
+                ] + $displayStoppedStatus,
+            ],
+            'a live install that saved no recent progress still holds the release lock' => [
+                'status' => $displayStoppedStatus,
+                'releaseLockFree' => false,
+                'expected' => $displayStoppedStatus,
+            ],
+            'an install saved progress less than a minute ago' => [
+                'status' => $displayFreshStatus,
+                'releaseLockFree' => true,
+                'expected' => $displayFreshStatus,
+            ],
+            'an install already failed' => [
+                'status' => $displayFailedStatus,
+                'releaseLockFree' => true,
+                'expected' => $displayFailedStatus,
+            ],
+            'no install has run' => [
+                'status' => null,
+                'releaseLockFree' => true,
+                'expected' => null,
+            ],
+        ];
+
+        foreach ($displayCases as $displayReason => $displayCase) {
+            sinkholeTestAssertSame(
+                $displayCase['expected'],
+                UpdateManager::statusForDisplay($displayCase['status'], $displayCase['releaseLockFree'], $now),
+                'The About tab must show the right install status when ' . $displayReason . '.',
+            );
+        }
+
+        sinkholeTestAssertSame(
+            2 * ReleaseUpdateLockRunner::RELEASE_LOCK_TIMEOUT_SECONDS,
+            UpdateManager::STALE_RUNNING_STATUS_SECONDS,
+            'A running status must count as stopped only after twice the release lock wait.',
+        );
+        sinkholeTestAssertSame(true, UpdateManager::isStaleRunningStatus($stoppedStatus, $now), 'A running status without progress for over a minute must count as stopped.');
+        sinkholeTestAssertSame(
+            false,
+            UpdateManager::isStaleRunningStatus(['state' => 'running', 'updated_at' => gmdate(DATE_ATOM, $now - 30)], $now),
+            'A running status that saved progress 30 seconds ago must still count as live.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::isStaleRunningStatus(['state' => 'running', 'started_at' => gmdate(DATE_ATOM, $now - 120)], $now),
+            'A running status without a progress time must use its start time.',
+        );
+
+        // With update checks set to Never, no scheduled or page-load check runs, so
+        // Check Now is the only way to clear an install that stopped partway.
+        sinkholeTestAssertSame(
+            false,
+            UpdateManager::shouldRecheckOnLoad(
+                updatesAvailable: true,
+                canManageUpdates: true,
+                requestMethod: 'GET',
+                fetchSite: 'same-origin',
+                actionError: null,
+                status: $stoppedStatus,
+                checkFrequency: 'never',
+                checkedAt: null,
+                lastAttemptAt: null,
+                now: $now,
+            ),
+            'With update checks set to Never, a page load must not recheck.',
+        );
+        sinkholeTestAssertSame(
+            true,
+            UpdateManager::updateActions($stoppedStatus, true, true, $now)['checkNow'],
+            'With update checks set to Never, a stopped install must still offer Check Now.',
+        );
+    },
+    'page-load checks never wait for the release lock' => static function (): void {
+        sinkholeTestAssertSame(0, UpdateManager::releaseLockWaitSeconds(true), 'A page-load check must not wait for another check or install.');
+        sinkholeTestAssertSame(
+            ReleaseUpdateLockRunner::RELEASE_LOCK_TIMEOUT_SECONDS,
+            UpdateManager::releaseLockWaitSeconds(false),
+            'Scheduled checks and Check Now must keep waiting for the release lock.',
+        );
+
+        $root = sinkholeTestTemporaryDirectory();
+        $releasePath = $root . '/release.lock';
+        $fixture = null;
+
+        try {
+            $fixture = sinkholeUpdateHoldLock($releasePath);
+            $runner = new ReleaseUpdateLockRunner(
+                new FileLock($releasePath),
+                null,
+                $root . '/update-status.json',
+                UpdateManager::releaseLockWaitSeconds(true),
+            );
+            $startedAt = microtime(true);
+            $result = $runner->run(
+                false,
+                static function (): array {
+                    throw new RuntimeException('A page-load check must skip a held release lock.');
+                },
+            );
+
+            sinkholeTestAssertSame(false, $result['completed'], 'A page-load check must skip while another check holds the release lock.');
+            sinkholeTestAssertTrue(microtime(true) - $startedAt < 1, 'A page-load check must give up on a held release lock at once.');
+        } finally {
+            sinkholeUpdateReleaseHeldLock($fixture);
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'the About tab checks the release lock without waiting or keeping it' => static function (): void {
+        $root = sinkholeTestTemporaryDirectory();
+        $releasePath = $root . '/release.lock';
+        $fixture = null;
+
+        try {
+            sinkholeTestAssertSame(true, UpdateManager::isReleaseLockFree($releasePath), 'The About tab must see a free release lock as free.');
+
+            sinkholeTestAssertSame(false, (new FileLock($releasePath))->isLocked(), 'Checking the release lock must not keep it.');
+
+            // FileLock shares a lock within one process, so a child process holds it
+            // the way a running install would.
+            $fixture = sinkholeUpdateHoldLock($releasePath);
+            $startedAt = microtime(true);
+
+            sinkholeTestAssertSame(false, UpdateManager::isReleaseLockFree($releasePath), 'The About tab must see a release lock held by an install as held.');
+            sinkholeTestAssertTrue(microtime(true) - $startedAt < 1, 'Checking a held release lock must not wait.');
+            sinkholeTestAssertSame(
+                false,
+                @UpdateManager::isReleaseLockFree($root . '/missing/release.lock'),
+                'A release lock that cannot be opened must count as held, so a live install is never shown as stopped.',
+            );
+        } finally {
+            sinkholeUpdateReleaseHeldLock($fixture);
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'page-load recheck attempts are saved so page loads back off' => static function (): void {
+        $now = 1700000000;
+        $root = sinkholeTestTemporaryDirectory();
+
+        try {
+            $path = $root . '/page-recheck.json';
+
+            sinkholeTestAssertSame(900, UpdateManager::RECHECK_RETRY_SECONDS, 'Page loads must wait 15 minutes after a recheck try.');
+            sinkholeTestAssertSame(null, UpdateManager::readRecheckAttempt($path), 'A page that never rechecked must have no attempt time.');
+
+            UpdateManager::recordRecheckAttempt($now, $path);
+
+            $attempt = UpdateManager::readRecheckAttempt($path);
+
+            sinkholeTestAssertSame(gmdate(DATE_ATOM, $now), $attempt, 'A page-load attempt must save its start time.');
+            sinkholeTestAssertSame(
+                false,
+                UpdateManager::shouldRecheckOnLoad(
+                    updatesAvailable: true,
+                    canManageUpdates: true,
+                    requestMethod: 'GET',
+                    fetchSite: 'same-origin',
+                    actionError: null,
+                    status: null,
+                    checkFrequency: 'weekly',
+                    checkedAt: null,
+                    lastAttemptAt: $attempt,
+                    now: $now,
+                ),
+                'A saved attempt must stop the next page load from rechecking right away.',
+            );
+
+            file_put_contents($path, 'not json');
+
+            sinkholeTestAssertSame(null, UpdateManager::readRecheckAttempt($path), 'An unreadable attempt file must count as no attempt.');
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'saving update state removes temp files left by an interrupted write' => static function (): void {
+        $root = sinkholeTestTemporaryDirectory();
+        $outside = sinkholeTestTemporaryDirectory();
+
+        try {
+            $oldTime = time() - UpdateManager::TEMPORARY_FILE_MAX_AGE_SECONDS - 60;
+            $old = $root . '/.update-Ab12Cd';
+            $recent = $root . '/.update-Ef34Gh';
+            $live = $root . '/updates.json';
+            $unrelated = $root . '/notes.update-Ij56Kl';
+            $oddName = $root . '/.update-old.json';
+            $folder = $root . '/.update-Mn78Op';
+            $link = $root . '/.update-Qr90St';
+            $linkTarget = $outside . '/target.json';
+
+            foreach ([$old, $recent, $live, $unrelated, $oddName, $linkTarget] as $file) {
+                file_put_contents($file, '{}');
+            }
+
+            mkdir($folder, 0700);
+            symlink($linkTarget, $link);
+
+            foreach ([$old, $live, $unrelated, $oddName, $folder, $linkTarget] as $oldPath) {
+                touch($oldPath, $oldTime);
+            }
+
+            UpdateManager::recordRecheckAttempt(time(), $root . '/page-recheck.json');
+
+            sinkholeTestAssertSame(false, file_exists($old), 'Saving update state must remove a temp file left for more than an hour.');
+            sinkholeTestAssertSame(true, file_exists($recent), 'Saving update state must keep a recent temp file that another write may still use.');
+            sinkholeTestAssertSame(true, file_exists($live), 'Saving update state must never remove a live update file.');
+            sinkholeTestAssertSame(true, file_exists($unrelated), 'Saving update state must only remove files that start with the temp prefix.');
+            sinkholeTestAssertSame(true, file_exists($oddName), 'Saving update state must only remove names that match the temp file pattern.');
+            sinkholeTestAssertSame(true, is_dir($folder), 'Saving update state must never remove a folder.');
+            sinkholeTestAssertSame(true, is_link($link), 'Saving update state must never remove a link.');
+            sinkholeTestAssertSame(true, file_exists($linkTarget), 'Saving update state must never remove a file outside its folder.');
+            sinkholeTestAssertSame(true, file_exists($root . '/page-recheck.json'), 'Saving update state must still write its file.');
+        } finally {
+            @unlink($root . '/.update-Qr90St');
+            @rmdir($root . '/.update-Mn78Op');
+            sinkholeTestRemoveTemporaryDirectory($root);
+            sinkholeTestRemoveTemporaryDirectory($outside);
+        }
+    },
+    'checks keep a live install status and settle a stopped one' => static function (): void {
+        $oldTime = gmdate(DATE_ATOM, time() - UpdateManager::RECHECK_MAX_AGE_SECONDS - 1);
+        $statusContent = static fn (string $state, string $updatedAt, ?string $finishedAt): string => json_encode([
+            'state' => $state,
+            'message' => 'Installing version 2.1.0.',
+            'version' => '2.1.0',
+            'started_at' => $updatedAt,
+            'updated_at' => $updatedAt,
+            'finished_at' => $finishedAt,
+        ], JSON_THROW_ON_ERROR);
+        $cases = [
+            'a running install that saved progress just now' => [
+                'content' => $statusContent('running', gmdate(DATE_ATOM), null),
+                'expectedState' => 'running',
+                'message' => 'A check must keep the status of an install that saved progress just now.',
+            ],
+            'a stopped install whose version pfSense already reports as installed' => [
+                'content' => $statusContent('running', $oldTime, null),
+                'installedVersion' => '2.1.0',
+                'expectedState' => null,
+                'message' => 'A check must not mark an update that finished installing as failed.',
+            ],
+            'a running install that stopped saving progress' => [
+                'content' => $statusContent('running', $oldTime, null),
+                'expectedState' => 'failed',
+                'message' => 'A check must settle a running status left by a crashed install as failed.',
+            ],
+            'a running install with no progress time' => [
+                'content' => json_encode(['state' => 'running', 'version' => '2.1.0'], JSON_THROW_ON_ERROR),
+                'expectedState' => 'failed',
+                'message' => 'A check must settle a running status without a progress time as failed.',
+            ],
+            'a succeeded install' => [
+                'content' => $statusContent('succeeded', $oldTime, $oldTime),
+                'expectedState' => null,
+                'message' => 'A check must remove a succeeded self-update status.',
+            ],
+            'a failed install' => [
+                'content' => $statusContent('failed', $oldTime, $oldTime),
+                'expectedState' => null,
+                'message' => 'A check must remove a failed self-update status.',
+            ],
+            'an unknown state' => [
+                'content' => $statusContent('paused', $oldTime, null),
+                'expectedState' => null,
+                'message' => 'A check must remove a self-update status with an unknown state.',
+            ],
+            'an unreadable file' => [
+                'content' => 'not json',
+                'expectedState' => null,
+                'message' => 'A check must remove an unreadable self-update status.',
+            ],
+        ];
+
+        foreach ($cases as $case) {
+            $root = sinkholeTestTemporaryDirectory();
+
+            try {
+                $statusPath = $root . '/update-status.json';
+                $manager = new UpdateManager(
+                    installedVersion: $case['installedVersion'] ?? '2.0.1',
+                    releaseSource: new SinkholeUpdateFixtureReleaseSource(sinkholeUpdateRelease()),
+                    updatesFile: $root . '/updates.json',
+                    statusFile: $statusPath,
+                    signingKeysFile: $root . '/missing.pub',
+                );
+
+                file_put_contents($statusPath, $case['content']);
+                $manager->check(false, false);
+
+                $saved = file_exists($statusPath)
+                    ? json_decode((string) file_get_contents($statusPath), true)
+                    : null;
+
+                sinkholeTestAssertSame(
+                    $case['expectedState'],
+                    is_array($saved) ? ($saved['state'] ?? null) : null,
+                    $case['message'],
+                );
+
+                if ($case['expectedState'] === 'failed') {
+                    sinkholeTestAssertSame(
+                        Translator::translate('update_stopped_before_finish'),
+                        $saved['message'] ?? null,
+                        'A settled crashed install must say plainly that it stopped.',
+                    );
+                    sinkholeTestAssertSame('2.1.0', $saved['version'] ?? null, 'A settled crashed install must keep its version.');
+                    sinkholeTestAssertSame(true, is_string($saved['finished_at'] ?? null), 'A settled crashed install must record when it was settled.');
+
+                    $original = json_decode($case['content'], true);
+
+                    sinkholeTestAssertSame(
+                        $original['started_at'] ?? $saved['finished_at'],
+                        $saved['started_at'] ?? null,
+                        'A settled crashed install must keep its original start time.',
+                    );
+                }
+            } finally {
+                sinkholeTestRemoveTemporaryDirectory($root);
+            }
+        }
+    },
+    'the About tab reads its state again after a page-load recheck' => static function (): void {
+        $root = sinkholeTestTemporaryDirectory();
+        $oldTime = gmdate(DATE_ATOM, time() - UpdateManager::RECHECK_MAX_AGE_SECONDS - 1);
+
+        try {
+            $updatesPath = $root . '/updates.json';
+            $statusPath = $root . '/update-status.json';
+            $staleStatus = [
+                'state' => 'failed',
+                'message' => 'Update failed.',
+                'version' => '2.1.0',
+                'started_at' => $oldTime,
+                'updated_at' => $oldTime,
+                'finished_at' => $oldTime,
+            ];
+            $previousState = [
+                'checked_at' => $oldTime,
+                'latest_version' => '2.1.0',
+                'tag' => 'v2.1.0',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v2.1.0',
+                'published_at' => $oldTime,
+                'notified_version' => '2.1.0',
+                'last_error' => null,
+            ];
+            $freshState = [
+                'checked_at' => gmdate(DATE_ATOM),
+                'latest_version' => '2.2.0',
+                'tag' => 'v2.2.0',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v2.2.0',
+                'published_at' => gmdate(DATE_ATOM),
+                'notified_version' => '2.2.0',
+                'last_error' => null,
+            ];
+
+            // A finished recheck has removed the old self-update status and saved a newer release.
+            file_put_contents($updatesPath, json_encode($freshState, JSON_THROW_ON_ERROR));
+
+            $success = UpdateManager::readStateAfterRecheck(0, $previousState, $updatesPath, $statusPath, '2.0.1');
+
+            sinkholeTestAssertSame('2.2.0', $success['state']['latest_version'], 'A successful recheck must replace the stale Update to version.');
+            sinkholeTestAssertSame(null, $success['status'], 'A recheck that removed the self-update status must stop showing the old update result.');
+
+            $failure = UpdateManager::readStateAfterRecheck(124, $previousState, $updatesPath, $statusPath, '2.0.1');
+
+            sinkholeTestAssertSame($previousState, $failure['state'], 'A failed or timed-out recheck must keep the state read before it.');
+            sinkholeTestAssertSame(null, $failure['status'], 'A failed recheck that removed the self-update status must stop showing the old update result.');
+
+            // A recheck stopped before it removed the status leaves the old result on disk.
+            file_put_contents($statusPath, json_encode($staleStatus, JSON_THROW_ON_ERROR));
+
+            $killed = UpdateManager::readStateAfterRecheck(124, $previousState, $updatesPath, $statusPath, '2.0.1');
+
+            sinkholeTestAssertSame($staleStatus, $killed['status'], 'A recheck stopped before it removed the status must keep showing the saved update result.');
+
+            file_put_contents($statusPath, 'not json');
+
+            $unreadableStatus = UpdateManager::readStateAfterRecheck(0, $previousState, $updatesPath, $statusPath, '2.0.1');
+
+            sinkholeTestAssertSame(null, $unreadableStatus['status'], 'An unreadable self-update status after a recheck must show no update result.');
+            sinkholeTestAssertSame('2.2.0', $unreadableStatus['state']['latest_version'], 'An unreadable self-update status must not hide the rechecked release.');
+
+            unlink($statusPath);
+            file_put_contents($updatesPath, 'not json');
+
+            $unreadableState = UpdateManager::readStateAfterRecheck(0, $previousState, $updatesPath, $statusPath, '2.0.1');
+
+            sinkholeTestAssertSame($previousState, $unreadableState['state'], 'An unreadable update state after a recheck must keep the state read before it.');
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    'a page-load check records nothing so the scheduled check still announces the version' => static function (): void {
+        global $sinkholeUpdateNotices;
+
+        $sinkholeUpdateNotices = [];
+        $state = UpdateManager::synchronizeNotice(
+            ['notified_version' => '2.0.9'],
+            '2.0.1',
+            '2.4.0',
+            true,
+            false,
+            false,
+        );
+
+        sinkholeTestAssertSame('2.0.9', $state['notified_version'], 'A page-load check must leave the notified version alone.');
+        sinkholeTestAssertSame(0, count($sinkholeUpdateNotices), 'A page-load check must file no notice.');
+
+        $state = UpdateManager::synchronizeNotice($state, '2.0.1', '2.4.0', true, true);
+
+        sinkholeTestAssertSame(1, count($sinkholeUpdateNotices), 'The scheduled check must still raise the bell for a version first seen on a page load.');
+        sinkholeTestAssertSame(
+            Translator::translate('sinkhole_version_available', ['2.4.0']),
+            $sinkholeUpdateNotices[0]['notice'] ?? null,
+            'The scheduled notice must name the version first seen on a page load.',
+        );
+        sinkholeTestAssertSame(false, $sinkholeUpdateNotices[0]['localOnly'] ?? null, 'The scheduled check must still send the remote notice for a version first seen on a page load.');
+        sinkholeTestAssertSame('2.4.0', $state['notified_version'], 'The scheduled check must then mark the version as notified.');
+
+        $root = sinkholeTestTemporaryDirectory();
+
+        try {
+            $sinkholeUpdateNotices = [];
+            $manager = new UpdateManager(
+                installedVersion: '2.0.0',
+                releaseSource: new SinkholeUpdateFixtureReleaseSource(sinkholeUpdateRelease()),
+                updatesFile: $root . '/updates.json',
+                statusFile: $root . '/update-status.json',
+                signingKeysFile: $root . '/missing.pub',
+            );
+            $pageLoadState = $manager->check(true, false, false);
+
+            sinkholeTestAssertSame('2.1.0', $pageLoadState['latest_version'], 'A page-load check must save the release it found.');
+            sinkholeTestAssertSame(null, $pageLoadState['notified_version'], 'A page-load check must not mark the release as notified.');
+            sinkholeTestAssertSame(0, count($sinkholeUpdateNotices), 'A page-load check must file no notice.');
+
+            $manualState = $manager->check(true, false);
+
+            sinkholeTestAssertSame('2.1.0', $manualState['notified_version'], 'Check Now must still mark the release as notified.');
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($root);
+        }
+    },
+    '--page-load is valid only with --check-updates and never with --no-notice' => static function (): void {
+        foreach ([
+            ['--page-load'],
+            ['--check-updates', '--page-load', '--no-notice'],
+            ['--self-update', '--page-load'],
+            ['--help', '--page-load'],
+        ] as $arguments) {
+            $result = sinkholeUpdateRunCli($arguments);
+
+            sinkholeTestAssertSame(64, $result['exit_code'], 'The CLI must reject ' . implode(' ', $arguments) . '.');
+            sinkholeTestAssertSame('', $result['stdout'], 'A rejected page-load flag must not write normal output.');
+            sinkholeTestAssertSame(
+                Translator::translate('cli_options_mutually_exclusive') . PHP_EOL,
+                $result['stderr'],
+                'A rejected page-load flag must use the existing usage error.',
+            );
+        }
     },
     '404 means no public release while other request failures remain errors' => static function (): void {
         sinkholeTestAssertSame(
@@ -1035,7 +1790,7 @@ PHP;
         sinkholeTestAssertSame(false, str_contains($cli, 'NOVA_PFSENSE_UPDATE_SIGNING'), 'The signing key path must never be environment-controlled.');
         sinkholeTestAssertContains('new FileLock($paths->releaseLockFile)', $cli, 'Release work must use the release lock.');
         sinkholeTestAssertContains('$selfUpdate ? new FileLock($paths->updateLockFile) : null', $cli, 'Only self-update may construct the package task lock.');
-        sinkholeTestAssertContains('$manager->check($remoteNotifications, $fileNotice)', $cli, 'The check must receive its explicit notice choice.');
+        sinkholeTestAssertContains('$manager->check($remoteNotifications, $fileNotice, $markNotified)', $cli, 'The check must receive its explicit notice and notified choices.');
         sinkholeTestAssertContains("'add',\n                '-f'", $selfUpdate, 'Self-update must install with pkg add -f.');
         sinkholeTestAssertTrue(strpos($selfUpdate, '$this->verifyReleaseSignature(') < strpos($selfUpdate, '$this->verifyPackageMetadata('), 'Signature verification must precede pkg query -F.');
         sinkholeTestAssertContains('UpdateManager::installedVersion()', $about, 'The About page must read the installed version through the update manager.');
@@ -1068,6 +1823,65 @@ PHP;
             PackagePaths::UPDATE_CHECK_COMMAND . ' --no-notice',
             PackagePaths::MANUAL_UPDATE_CHECK_COMMAND,
             'The manual command must extend the scheduled check without changing cron.',
+        );
+        sinkholeTestAssertSame(
+            PackagePaths::UPDATE_CHECK_COMMAND . ' --page-load',
+            PackagePaths::PAGE_LOAD_UPDATE_CHECK_COMMAND,
+            'The page-load command must extend the scheduled check without changing cron.',
+        );
+        sinkholeTestAssertSame(
+            PackagePaths::PERSISTENT_DIRECTORY . '/page-recheck.json',
+            (new PackagePaths())->recheckAttemptFile,
+            'The page-load attempt time must live with the other update state.',
+        );
+        sinkholeTestAssertContains("case '--page-load'", $cli, 'The CLI must expose the page-load check.');
+        sinkholeTestAssertContains('UpdateManager::releaseLockWaitSeconds($pageLoad)', $cli, 'A page-load check must not wait for the release lock.');
+        sinkholeTestAssertContains('$markNotified = $pageLoad === false;', $cli, 'Only a page-load check may leave the version unmarked.');
+        sinkholeTestAssertContains('$noNotice === false && $pageLoad === false,', $cli, 'A page-load check must never file a notice.');
+        sinkholeTestAssertContains('PackagePaths::PAGE_LOAD_UPDATE_CHECK_COMMAND', $about, 'The About page must recheck with the page-load command.');
+        sinkholeTestAssertContains('UpdateManager::updateActions(', $about, 'The About page must choose its update buttons through the update manager.');
+        sinkholeTestAssertSame(false, str_contains($about, 'new FileLock('), 'The About page must check the release lock through the update manager.');
+        sinkholeTestAssertContains('$releaseLockFree = UpdateManager::isReleaseLockFree($paths->releaseLockFile);', $about, 'The About page must check the release lock without waiting.');
+        sinkholeTestAssertContains('public static function isReleaseLockFree(string $path = PackagePaths::RELEASE_LOCK_FILE): bool', $manager, 'The update manager must own the release lock check.');
+        sinkholeTestAssertTrue(
+            strpos($manager, '$releaseLockFree = $releaseLockProbe->acquire(0);') < strpos($manager, '$releaseLockProbe->release();'),
+            'The release lock check must release its probe after taking it.',
+        );
+        sinkholeTestAssertContains(
+            '$updateStatus = UpdateManager::statusForDisplay($updateStatus, $releaseLockFree, $updateActionsNow);',
+            $about,
+            'The About page must show a stopped install as stopped.',
+        );
+        sinkholeTestAssertContains(
+            "header('X-Content-Type-Options: nosniff');",
+            $about,
+            'The status poll must send X-Content-Type-Options: nosniff.',
+        );
+        sinkholeTestAssertContains(
+            "\$requestFetchSite = \$_SERVER['HTTP_SEC_FETCH_SITE'] ?? null;",
+            $about,
+            'The About page must read Sec-Fetch-Site before rechecking on load.',
+        );
+        sinkholeTestAssertContains(
+            "\$statusReleaseLockFree = UpdateManager::isReleaseLockFree(\$paths->releaseLockFile);\n            \$statusNow = time();\n            \$statusResponse = UpdateManager::statusForDisplay(\$statusResponse, \$statusReleaseLockFree, \$statusNow);",
+            $about,
+            'The status poll must check a running status the same way.',
+        );
+        sinkholeTestAssertTrue(
+            strpos($about, 'UpdateManager::updateActions(') < strpos($about, 'UpdateManager::statusForDisplay($updateStatus'),
+            'The About page must choose its buttons from the saved status before it changes the shown status.',
+        );
+        sinkholeTestAssertTrue(
+            strpos($about, 'UpdateManager::statusForDisplay($updateStatus') < strpos($about, '$updateBarTone = match (true)'),
+            'The bar tone must follow the shown status.',
+        );
+        sinkholeTestAssertTrue(
+            strpos($about, 'UpdateManager::statusForDisplay($statusResponse') < strpos($about, '$updateActionError = null;'),
+            'The status poll must report a stopped install as stopped.',
+        );
+        sinkholeTestAssertTrue(
+            strpos($about, 'UpdateManager::recordRecheckAttempt(') < strpos($about, 'exec($recheckCommand'),
+            'The About page must save its attempt time before it starts the recheck.',
         );
     },
     'running install settles once pfSense reports its version' => static function (): void {
@@ -1102,9 +1916,16 @@ PHP;
             'release_operation_running',
             'update_waiting_for_task',
             'update_task_still_running',
+            'update_stopped_before_finish',
         ];
 
         foreach ($sinkholeUpdateCatalog as $locale => $localeCatalog) {
+            sinkholeTestAssertContains(
+                '--no-notice | --page-load',
+                $localeCatalog['cli_usage'] ?? '',
+                'The ' . $locale . ' CLI usage must include --page-load.',
+            );
+
             foreach ($newKeys as $key) {
                 sinkholeTestAssertTrue(
                     isset($localeCatalog[$key]),
@@ -1138,6 +1959,12 @@ PHP;
         ] as $key) {
             sinkholeTestAssertTrue(isset($catalog[$key]), 'The English catalog is missing ' . $key . '.');
         }
+
+        sinkholeTestAssertSame(
+            'The update stopped before it finished.',
+            $catalog['update_stopped_before_finish'] ?? null,
+            'A settled stopped install must use the approved English text.',
+        );
     },
     'About tested releases and catalog match the verified platforms' => static function () use (
         $sinkholeUpdateCatalog,
@@ -1221,6 +2048,16 @@ PHP;
         sinkholeTestAssertSame('pfSense-pkg-Sinkhole', $client->requests[0]['user_agent'], 'Release requests must identify the package.');
         sinkholeTestAssertSame(null, $client->requests[0]['destination'], 'Release metadata must be returned in memory.');
         sinkholeTestAssertSame(
+            GitHubReleaseSource::RELEASE_METADATA_TIMEOUT_SECONDS,
+            $client->requests[0]['timeout_seconds'],
+            'Release metadata must use the short lookup timeout.',
+        );
+        sinkholeTestAssertSame(
+            GitHubReleaseSource::RELEASE_METADATA_TIMEOUT_SECONDS,
+            UpdateManager::RELEASE_METADATA_TIMEOUT_SECONDS,
+            'The update manager must reuse the source lookup timeout.',
+        );
+        sinkholeTestAssertSame(
             GitHubReleaseSource::DOWNLOAD_PREFIX . 'v2.1.0/pfSense-pkg-Sinkhole-2.1.0.pkg.sha256',
             $source->releaseAssetUrl('2.1.0', 'pfSense-pkg-Sinkhole-2.1.0.pkg.sha256'),
             'Release files must live under their tag directory.',
@@ -1272,6 +2109,7 @@ PHP;
             sinkholeTestAssertSame('invented package bytes', file_get_contents($path), 'A downloaded asset must reach its private path.');
             sinkholeTestAssertSame(['Accept: application/octet-stream'], $client->requests[0]['headers'], 'Asset downloads must ask for the raw file.');
             sinkholeTestAssertSame(1024, $client->requests[0]['maximum_bytes'], 'Asset downloads must pass their size limit.');
+            sinkholeTestAssertSame(20, $client->requests[0]['timeout_seconds'], 'Asset downloads must keep their longer timeout.');
 
             $client->response['too_large'] = true;
             sinkholeUpdateAssertFailure(

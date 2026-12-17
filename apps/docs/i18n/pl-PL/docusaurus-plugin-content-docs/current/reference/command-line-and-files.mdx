@@ -28,12 +28,13 @@ Do diagnostyki i tych samych trybów konserwacji, które uruchamiają cron i Web
 | `sinkhole --redirect-check`            | Uzgadnia żądane reguły przekierowania zwykłego DNS oraz niezależnie załadowane kotwice Bypass i IP. |
 | `sinkhole --check-updates`             | Sprawdza najnowsze wydanie GitHub i synchronizuje zaplanowane powiadomienie o aktualizacji.         |
 | `sinkhole --check-updates --no-notice` | Sprawdza wydanie bez powiadomienia i zapisuje nowszą wersję jako zgłoszoną.                         |
+| `sinkhole --check-updates --page-load` | Jak `--no-notice`, ale nie zapisuje zgłoszenia; pomijane, gdy trwa inna kontrola lub instalacja.    |
 | `sinkhole --self-update`               | Czeka na aktualizację list, IP lub Bypass, a następnie weryfikuje i instaluje wydanie z kolejki.    |
 | `sinkhole --help`                      | Wyświetla obsługiwany wiersz użycia.                                                                |
 
-W automatyzacji używaj zainstalowanej ścieżki, na przykład `/usr/local/sbin/sinkhole --refresh-clients`. Tryby wzajemnie się wykluczają, a `--no-notice` jest prawidłowe tylko z `--check-updates`.
+W automatyzacji używaj zainstalowanej ścieżki, na przykład `/usr/local/sbin/sinkhole --refresh-clients`. Tryby wzajemnie się wykluczają, a `--no-notice` i `--page-load` są prawidłowe tylko z `--check-updates` i nie można ich łączyć.
 
-Kontrole wydań czekają do 30 sekund na blokadę wydania i nie zajmują blokady zadań pakietu. Automatyczna aktualizacja najpierw zajmuje blokadę wydania, a następnie czeka do 30 minut, aż trwająca aktualizacja list DNS, Bypass lub IP zwolni blokadę zadań pakietu.
+Zaplanowane kontrole i kontrole z `--no-notice` czekają do 30 sekund na blokadę wydania, kontrole z `--page-load` nie czekają, a żadna kontrola nie zajmuje blokady zadań pakietu. Automatyczna aktualizacja najpierw zajmuje blokadę wydania, a następnie czeka do 30 minut, aż trwająca aktualizacja list DNS, Bypass lub IP zwolni blokadę zadań pakietu.
 
 ## Trwałe pliki w `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Kontrole wydań czekają do 30 sekund na blokadę wydania i nie zajmują blokady
 | `state.json`                            | Trwały stan kompilacji, wdrożenia, poprzedniego ustawienia Resolver, harmonogramu i usuwania. |
 | `updates.json`                          | Stan kontroli najnowszego wydania i deduplikacji powiadomień.                                 |
 | `update-status.json`                    | Postęp odłączonej automatycznej aktualizacji pakietu.                                         |
+| `page-recheck.json`                     | Czas rozpoczęcia ostatniej kontroli wydania przy otwarciu karty About.                        |
 | `safesearch-targets.json`               | Ostatnie prawidłowe adresy bezpiecznych hostów dla SafeSearch.                                |
 | `unbound/sinkhole/`                     | Opcjonalne trwałe lustro bieżącej skompilowanej generacji do przywracania dysku RAM.          |
 | `unbound/sinkhole.d/`                   | Opcjonalne trwałe lustro magazynu skompilowanych generacji.                                   |

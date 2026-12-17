@@ -7,8 +7,97 @@ use PfSense\Sinkhole\Runtime\FileSystem;
 use PfSense\Sinkhole\Runtime\PackagePaths;
 use PfSense\Sinkhole\Runtime\PfSenseAdapter;
 use PfSense\Sinkhole\Runtime\StateStore;
+use PfSense\Sinkhole\Runtime\UpdateManager;
 
 require_once(__DIR__ . '/TestSupport.php');
+
+/**
+ * Commands the About page ran to recheck releases while it loaded.
+ *
+ * @var list<string>
+ *
+ * @since 1.4.1
+ */
+$sinkholePageRenderRecheckCommands = [];
+
+/**
+ * Files and outcome the stand-in recheck uses for the fixture being rendered.
+ *
+ * @var array{updates_file: string, status_file: string, result: array<string, mixed>|null}|null
+ *
+ * @since 1.4.1
+ */
+$sinkholePageRenderRecheckSimulation = null;
+
+/**
+ * Sinkhole Page Render - Recheck Command.
+ *
+ * The About page runs this command when its saved release check is stale, so
+ * fixtures can name the exact command they expect.
+ *
+ * @return string
+ *
+ * @since 1.4.1
+ */
+function sinkholePageRenderRecheckCommand(): string
+{
+    require_once(dirname(__DIR__) . '/port/files/usr/local/pkg/sinkhole/UpdateManager.php');
+
+    return sprintf(
+        '/usr/bin/timeout -k 1 %d %s 2>&1',
+        UpdateManager::RECHECK_TIMEOUT_SECONDS,
+        PackagePaths::PAGE_LOAD_UPDATE_CHECK_COMMAND,
+    );
+}
+
+/**
+ * Sinkhole Page Render - Recheck.
+ *
+ * Stands in for the About page's recheck "exec" call without starting a process.
+ * Like a real check it removes the self-update status, then fails or saves the
+ * fixture's release state.
+ *
+ * @param string     $command     - Recheck command.
+ * @param array|null $outputLines - Command output lines.
+ * @param int|null   $returnCode  - Command return code.
+ *
+ * @return string
+ *
+ * @since 1.4.1
+ */
+function sinkholePageRenderRecheck(
+    string $command,
+    ?array &$outputLines = null,
+    ?int &$returnCode = null,
+): string {
+    global $sinkholePageRenderRecheckCommands;
+    global $sinkholePageRenderRecheckSimulation;
+
+    $sinkholePageRenderRecheckCommands[] = $command;
+    $outputLines = [];
+    $returnCode = 1;
+
+    if ($sinkholePageRenderRecheckSimulation === null) {
+        return '';
+    }
+
+    if (is_file($sinkholePageRenderRecheckSimulation['status_file'])) {
+        unlink($sinkholePageRenderRecheckSimulation['status_file']);
+    }
+
+    if ($sinkholePageRenderRecheckSimulation['result'] !== null) {
+        sinkholePageRenderWriteFile(
+            $sinkholePageRenderRecheckSimulation['updates_file'],
+            json_encode(
+                $sinkholePageRenderRecheckSimulation['result'],
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+            ) . PHP_EOL,
+        );
+        $returnCode = 0;
+    }
+
+    return '';
+}
 
 /** @since 1.0.0 */
 function sinkholePageRenderPaths(string $root): PackagePaths
@@ -18,6 +107,7 @@ function sinkholePageRenderPaths(string $root): PackagePaths
         'runtime_root_directory' => $root . '/runtime',
         'module_source_file' => $root . '/sinkhole_unbound.py',
         'update_lock_file' => $root . '/update.lock',
+        'release_lock_file' => $root . '/release.lock',
         'runtime_lock_file' => $root . '/runtime.lock',
         'client_lock_file' => $root . '/client.lock',
         'alert_lock_file' => $root . '/alert.lock',
@@ -53,8 +143,14 @@ function sinkholePageRenderPaths(string $root): PackagePaths
  *     globals: array<string, mixed>,
  *     runtime: string,
  *     update_state: array<string, mixed>|null,
+ *     update_status: array<string, mixed>|null,
+ *     recheck_result: array<string, mixed>|null,
+ *     recheck_attempt: string|null,
+ *     block_recheck_attempt: bool,
+ *     hold_release_lock: bool,
  *     update_log: string|null,
  *     expected_background_commands: list<string>,
+ *     expected_recheck_commands: list<string>,
  *     state: list<array{path: list<int|string>, expected?: mixed, expected_count?: int}>,
  *     expected: list<string>,
  *     unexpected: list<string>
@@ -277,6 +373,7 @@ function sinkholePageRenderFixture(string $name): array
         'configuration' => $configuration,
         'get' => [],
         'post' => [],
+        'sec_fetch_site' => 'same-origin',
         'privileges' => ['page-all'],
         'globals' => [
             'product_label' => 'pfSense CE',
@@ -285,8 +382,14 @@ function sinkholePageRenderFixture(string $name): array
         'runtime' => 'none',
         'unbound_running' => true,
         'update_state' => null,
+        'update_status' => null,
+        'recheck_result' => null,
+        'recheck_attempt' => null,
+        'block_recheck_attempt' => false,
+        'hold_release_lock' => false,
         'update_log' => null,
         'expected_background_commands' => [],
+        'expected_recheck_commands' => [],
         'state' => [],
         'expected' => [],
         'unexpected' => [],
@@ -1675,6 +1778,7 @@ function sinkholePageRenderFixture(string $name): array
             'page' => 'sinkhole-about.php',
             'globals' => $globals,
             'update_state' => $updateState,
+            'expected_recheck_commands' => [sinkholePageRenderRecheckCommand()],
             'state' => [
                 [
                     'path' => ['packageVersion'],
@@ -1753,12 +1857,194 @@ function sinkholePageRenderFixture(string $name): array
             'expected_background_commands' => (
                 $requestType === 'post' && $canManageUpdates
             ) ? [PackagePaths::SELF_UPDATE_COMMAND] : [],
+            'expected_recheck_commands' => (
+                $requestType === 'render' && $canManageUpdates
+            ) ? [sinkholePageRenderRecheckCommand()] : [],
             'state' => [[
                 'path' => ['canManageUpdates'],
                 'expected' => $canManageUpdates,
             ]],
             'expected' => $expected,
             'unexpected' => $unexpected,
+        ]);
+    }
+
+    if ($name === 'about-recheck-cross-site' || $name === 'about-recheck-no-fetch-site') {
+        return array_replace($base, [
+            'page' => 'sinkhole-about.php',
+            'sec_fetch_site' => $name === 'about-recheck-cross-site' ? 'cross-site' : null,
+            'update_state' => [
+                'checked_at' => gmdate(DATE_ATOM, time() - 7200),
+                'latest_version' => '0.0.16',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.16',
+                'last_error' => null,
+            ],
+            'expected_recheck_commands' => [],
+            'expected' => ['Version 0.0.16 is available.', 'Update to 0.0.16'],
+        ]);
+    }
+
+    if ($name === 'about-running-with-saved-error' || $name === 'about-succeeded-with-saved-error') {
+        $recent = gmdate(DATE_ATOM, time() - 30);
+        $isRunning = $name === 'about-running-with-saved-error';
+
+        return array_replace($base, [
+            'page' => 'sinkhole-about.php',
+            'update_state' => [
+                'checked_at' => $recent,
+                'latest_version' => '0.0.16',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.16',
+                'last_error' => 'GitHub returned HTTP status 500 for the update check.',
+            ],
+            'update_status' => [
+                'state' => $isRunning ? 'running' : 'succeeded',
+                'message' => $isRunning ? 'Installing Sinkhole 0.0.16.' : 'Sinkhole 0.0.16 installed.',
+                'version' => '0.0.16',
+                'started_at' => $recent,
+                'updated_at' => $recent,
+                'finished_at' => $isRunning ? null : $recent,
+            ],
+            'hold_release_lock' => $isRunning,
+            'expected_recheck_commands' => [],
+            'expected' => [
+                $isRunning ? 'pkg-about-update is-running' : 'pkg-about-update is-success',
+                $isRunning ? 'Installing Sinkhole 0.0.16.' : 'Sinkhole 0.0.16 installed.',
+            ],
+            'unexpected' => ['pkg-about-update is-error'],
+        ]);
+    }
+
+    if ($name === 'about-recheck-backoff' || $name === 'about-recheck-attempt-blocked') {
+        return array_replace($base, [
+            'page' => 'sinkhole-about.php',
+            'update_state' => [
+                'checked_at' => gmdate(DATE_ATOM, time() - 7200),
+                'latest_version' => '0.0.16',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.16',
+                'last_error' => null,
+            ],
+            'recheck_attempt' => $name === 'about-recheck-backoff' ? gmdate(DATE_ATOM, time() - 60) : null,
+            'block_recheck_attempt' => $name === 'about-recheck-attempt-blocked',
+            'expected_recheck_commands' => [],
+            'expected' => ['Version 0.0.16 is available.', 'Update to 0.0.16'],
+        ]);
+    }
+
+    if (
+        $name === 'about-stopped-install'
+        || $name === 'about-stopped-install-locked'
+        || $name === 'about-stopped-install-about-only'
+        || $name === 'about-poll-stopped-install'
+        || $name === 'about-poll-live-install'
+    ) {
+        $stoppedAt = gmdate(DATE_ATOM, time() - 7200);
+        $expected = ['The update stopped before it finished.', 'pkg-about-update is-error'];
+        $unexpected = [
+            'Update to 0.0.16',
+            'Invented install in progress.',
+            'fa-spinner',
+            'sinkhole-about.php?update_status=1',
+        ];
+
+        // A live install still holds the release lock, so its bar keeps the
+        // spinner and polling while a stopped one shows that it stopped.
+        if ($name === 'about-stopped-install-locked') {
+            $expected = [
+                'Invented install in progress.',
+                'pkg-about-update is-running',
+                'fa-spinner',
+                'sinkhole-about.php?update_status=1',
+            ];
+            $unexpected = ['Update to 0.0.16', 'The update stopped before it finished.'];
+        }
+
+        if ($name === 'about-stopped-install') {
+            $expected[] = 'Check Now';
+        } else {
+            $unexpected[] = 'Check Now';
+        }
+
+        // An install that stops while the page polls must reach the poll as
+        // stopped, so the page reloads instead of polling forever.
+        if ($name === 'about-poll-stopped-install') {
+            $expected = ['"state":"failed"', '"message":"The update stopped before it finished."'];
+            $unexpected = ['"state":"running"', 'Invented install in progress.', '<html'];
+        }
+
+        if ($name === 'about-poll-live-install') {
+            $expected = ['"state":"running"', '"message":"Invented install in progress."'];
+            $unexpected = ['"state":"failed"', 'The update stopped before it finished.', '<html'];
+        }
+
+        return array_replace($base, [
+            'page' => 'sinkhole-about.php',
+            'get' => str_starts_with($name, 'about-poll-') ? ['update_status' => '1'] : [],
+            'privileges' => $name === 'about-stopped-install-about-only'
+                ? ['page-firewall-sinkhole-about']
+                : ['page-all'],
+            'update_state' => [
+                'checked_at' => gmdate(DATE_ATOM, time() - 60),
+                'latest_version' => '0.0.16',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.16',
+                'last_error' => null,
+            ],
+            'update_status' => [
+                'state' => 'running',
+                'message' => 'Invented install in progress.',
+                'version' => '0.0.16',
+                'started_at' => $stoppedAt,
+                'updated_at' => $stoppedAt,
+                'finished_at' => null,
+            ],
+            'hold_release_lock' => $name === 'about-stopped-install-locked' || $name === 'about-poll-live-install',
+            'expected_recheck_commands' => [],
+            'expected' => $expected,
+            'unexpected' => $unexpected,
+        ]);
+    }
+
+    if ($name === 'about-recheck-clears-status' || $name === 'about-recheck-success') {
+        $staleCheckedAt = gmdate(DATE_ATOM, time() - 7200);
+        $updateState = [
+            'checked_at' => $staleCheckedAt,
+            'latest_version' => '0.0.16',
+            'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.16',
+            'last_error' => null,
+        ];
+
+        if ($name === 'about-recheck-clears-status') {
+            return array_replace($base, [
+                'page' => 'sinkhole-about.php',
+                'update_state' => $updateState,
+                'update_status' => [
+                    'state' => 'failed',
+                    'message' => 'Invented old self-update failure.',
+                    'version' => '0.0.16',
+                    'started_at' => $staleCheckedAt,
+                    'updated_at' => $staleCheckedAt,
+                    'finished_at' => $staleCheckedAt,
+                ],
+                'expected_recheck_commands' => [sinkholePageRenderRecheckCommand()],
+                'expected' => ['Version 0.0.16 is available.', 'Update to 0.0.16'],
+                'unexpected' => ['Invented old self-update failure.'],
+            ]);
+        }
+
+        return array_replace($base, [
+            'page' => 'sinkhole-about.php',
+            'update_state' => $updateState,
+            'recheck_result' => [
+                'checked_at' => gmdate(DATE_ATOM),
+                'latest_version' => '0.0.17',
+                'tag' => 'v0.0.17',
+                'release_url' => 'https://github.com/mrjackyliang/pfsense-sinkhole/releases/tag/v0.0.17',
+                'published_at' => gmdate(DATE_ATOM),
+                'notified_version' => '0.0.17',
+                'last_error' => null,
+            ],
+            'expected_recheck_commands' => [sinkholePageRenderRecheckCommand()],
+            'expected' => ['Version 0.0.17 is available.', 'Update to 0.0.17'],
+            'unexpected' => ['0.0.16'],
         ]);
     }
 
@@ -3036,6 +3322,8 @@ function sinkholePageRenderAssertDependentFieldTargets(
  */
 function sinkholePageRenderWorker(string $fixtureName): void
 {
+    global $sinkholePageRenderRecheckCommands;
+    global $sinkholePageRenderRecheckSimulation;
     global $sinkholeStubBackgroundCommands;
     global $sinkholeStubGlobalValues;
     global $sinkholeStubInterfaceAddresses;
@@ -3066,6 +3354,63 @@ function sinkholePageRenderWorker(string $fixtureName): void
         $sinkholeStubRealInterfaces = ['lan' => 'igc0', 'opt1' => 'igc1'];
         $paths = sinkholePageRenderPaths($root);
         sinkholePageRenderPrepareUpdateState($paths, $fixture['update_state']);
+
+        if ($fixture['update_status'] !== null) {
+            $updateStatusDirectory = dirname($paths->updateStatusFile);
+
+            if (!is_dir($updateStatusDirectory) && mkdir($updateStatusDirectory, 0700, true) === false) {
+                throw new RuntimeException('Unable to prepare the page-render update-status directory.');
+            }
+
+            sinkholePageRenderWriteFile(
+                $paths->updateStatusFile,
+                json_encode($fixture['update_status'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . PHP_EOL,
+            );
+        }
+
+        if ($fixture['recheck_attempt'] !== null) {
+            sinkholePageRenderWriteFile(
+                $paths->recheckAttemptFile,
+                json_encode(['attempted_at' => $fixture['recheck_attempt']], JSON_THROW_ON_ERROR) . PHP_EOL,
+            );
+        }
+
+        // A folder where the attempt file belongs makes saving the attempt time fail.
+        if ($fixture['block_recheck_attempt'] && mkdir($paths->recheckAttemptFile . '/blocker', 0700, true) === false) {
+            throw new RuntimeException('Unable to block the page-render recheck attempt file.');
+        }
+
+        $releaseLockHolder = null;
+        $releaseLockHolderPipes = [];
+
+        // A separate process holds the lock, because FileLock shares one lock
+        // between every holder inside the same process.
+        if ($fixture['hold_release_lock']) {
+            $releaseLockHolder = proc_open(
+                [
+                    PHP_BINARY,
+                    '-r',
+                    '$handle = fopen($argv[1], "c+b"); flock($handle, LOCK_EX); fwrite(STDOUT, "ready\n"); fflush(STDOUT); fgets(STDIN);',
+                    $paths->releaseLockFile,
+                ],
+                [
+                    0 => ['pipe', 'r'],
+                    1 => ['pipe', 'w'],
+                    2 => ['pipe', 'w'],
+                ],
+                $releaseLockHolderPipes,
+            );
+
+            if (!is_resource($releaseLockHolder) || trim((string) fgets($releaseLockHolderPipes[1])) !== 'ready') {
+                throw new RuntimeException('Unable to hold the page-render release lock.');
+            }
+        }
+
+        $sinkholePageRenderRecheckSimulation = [
+            'updates_file' => $paths->updatesFile,
+            'status_file' => $paths->updateStatusFile,
+            'result' => $fixture['recheck_result'],
+        ];
         $stateStore = new StateStore($paths->stateFile, $paths->statusFile);
         $adapter = new PfSenseAdapter($paths, $stateStore);
         pfsensePackageSinkholeAdapter($adapter);
@@ -3098,6 +3443,12 @@ function sinkholePageRenderWorker(string $fixtureName): void
         $_POST = $fixture['post'];
         $_SESSION = ['Username' => 'invented-operator'];
         $_SERVER['REQUEST_METHOD'] = $_POST === [] ? 'GET' : 'POST';
+
+        if (is_string($fixture['sec_fetch_site'])) {
+            $_SERVER['HTTP_SEC_FETCH_SITE'] = $fixture['sec_fetch_site'];
+        } else {
+            unset($_SERVER['HTTP_SEC_FETCH_SITE']);
+        }
         $pagePath = $workspace . '/port/files/usr/local/www/' . $fixture['page'];
         $source = (string) file_get_contents($pagePath);
         $source = str_replace('/usr/local/pkg/', $packageDirectory . '/', $source);
@@ -3111,6 +3462,16 @@ function sinkholePageRenderWorker(string $fixtureName): void
             'pfsensePackageSinkholeRedirectStatus($sinkholePageRulesPath, $paths->redirectRuleErrorFile);',
             $source,
         );
+        $source = str_replace(
+            'exec($recheckCommand,',
+            'sinkholePageRenderRecheck($recheckCommand,',
+            $source,
+        );
+        // The status poll ends the request after its JSON, so the copy returns
+        // to the worker instead and the poll's answer can be checked.
+        if ($fixture['page'] === 'sinkhole-about.php') {
+            $source = str_replace("\n    exit;\n}", "\n    return;\n}", $source);
+        }
         $renderPath = $root . '/' . $fixture['page'];
         sinkholePageRenderWriteFile($renderPath, $source);
         ob_start();
@@ -3128,6 +3489,11 @@ function sinkholePageRenderWorker(string $fixtureName): void
             $fixture['expected_background_commands'],
             $sinkholeStubBackgroundCommands,
             'The rendered page must launch only its expected background commands.',
+        );
+        sinkholeTestAssertSame(
+            $fixture['expected_recheck_commands'],
+            $sinkholePageRenderRecheckCommands,
+            'The rendered page must recheck releases only for its expected fixtures.',
         );
         sinkholePageRenderAssertState(get_defined_vars(), $fixture['state']);
         sinkholePageRenderAssertPanelBodies($output, $fixtureName);
@@ -3177,6 +3543,16 @@ function sinkholePageRenderWorker(string $fixtureName): void
             );
         }
     } finally {
+        if (isset($releaseLockHolder) && is_resource($releaseLockHolder)) {
+            fwrite($releaseLockHolderPipes[0], "release\n");
+
+            foreach ($releaseLockHolderPipes as $releaseLockHolderPipe) {
+                fclose($releaseLockHolderPipe);
+            }
+
+            proc_close($releaseLockHolder);
+        }
+
         sinkholeTestRemoveTemporaryDirectory($root);
     }
 }
@@ -3301,6 +3677,19 @@ $fixtures = [
     'about-privilege-post-about',
     'about-privilege-post-general',
     'about-privilege-post-page-all',
+    'about-recheck-clears-status',
+    'about-recheck-success',
+    'about-recheck-cross-site',
+    'about-recheck-no-fetch-site',
+    'about-running-with-saved-error',
+    'about-succeeded-with-saved-error',
+    'about-recheck-backoff',
+    'about-recheck-attempt-blocked',
+    'about-stopped-install',
+    'about-stopped-install-locked',
+    'about-stopped-install-about-only',
+    'about-poll-stopped-install',
+    'about-poll-live-install',
 ];
 $cases = [
     'dependent-field helper targets resolve escaped ids and reject unknown ids' => static function (): void {

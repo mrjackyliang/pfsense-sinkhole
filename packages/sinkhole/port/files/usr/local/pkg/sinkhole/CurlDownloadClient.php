@@ -207,6 +207,7 @@ final class CurlDownloadClient implements DownloadClient
      * @param string $userAgent - User agent to send.
      * @param string|null $destinationPath - Private file the body streams into.
      * @param int $maximumBytes - Largest accepted streamed body; 0 means no limit.
+     * @param int $timeoutSeconds - Longest the whole request may take.
      *
      * @return array{started: bool, failure: string|null, completed: bool, status: int, body: string|null, error: string, too_large: bool}
      *
@@ -218,6 +219,7 @@ final class CurlDownloadClient implements DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array {
         $fileHandle = null;
 
@@ -286,7 +288,7 @@ final class CurlDownloadClient implements DownloadClient
             CURLOPT_REDIR_PROTOCOLS => $allowedProtocols,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_TIMEOUT => 20,
+            CURLOPT_TIMEOUT => $timeoutSeconds,
             CURLOPT_USERAGENT => $userAgent,
         ];
 

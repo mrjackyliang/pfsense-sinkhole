@@ -110,6 +110,7 @@ final class SinkholeUpdateLogFixtureDownloadClient implements DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array {
         throw new RuntimeException('Release requests are not part of the update-log tests.');
     }

@@ -509,6 +509,53 @@ for (const aboutPageMarker of [
   'UpdateManager::installedVersion()',
   'UpdateManager::readUpdatesState($paths->updatesFile)',
   'PackagePaths::MANUAL_UPDATE_CHECK_COMMAND',
+  'PackagePaths::PAGE_LOAD_UPDATE_CHECK_COMMAND',
+  [
+    'if ($updateJobRunning) {',
+    '    $releaseLockFree = UpdateManager::isReleaseLockFree($paths->releaseLockFile);',
+    '}',
+  ].join('\n'),
+  [
+    '$updateActionsNow = time();',
+    '$updateActions = UpdateManager::updateActions($updateStatus, $updateAvailable, $releaseLockFree, $updateActionsNow);',
+  ].join('\n'),
+  [
+    '$updateStatus = UpdateManager::statusForDisplay($updateStatus, $releaseLockFree, $updateActionsNow);',
+    '$updateJobState = is_array($updateStatus) ? ($updateStatus[\'state\'] ?? null) : null;',
+    '$updateJobMessage = is_array($updateStatus) ? ($updateStatus[\'message\'] ?? null) : null;',
+    '$updateJobRunning = $updateJobState === \'running\';',
+  ].join('\n'),
+  [
+    '$updateBarTone = match (true) {',
+    '    $updateJobState === \'failed\' => \'is-error\',',
+    '    $updateJobRunning => \'is-running\',',
+    '    $updateJobState === \'succeeded\' => \'is-success\',',
+    '    is_string($updateError) && $updateError !== \'\' => \'is-error\',',
+    '    $updateAvailable => \'is-success\',',
+  ].join('\n'),
+  [
+    '    header(\'Content-Type: application/json; charset=UTF-8\');',
+    '    header(\'Cache-Control: no-store\');',
+    '    header(\'X-Content-Type-Options: nosniff\');',
+  ].join('\n'),
+  '$requestFetchSite = $_SERVER[\'HTTP_SEC_FETCH_SITE\'] ?? null;',
+  [
+    '        $requestMethod,',
+    '        $requestFetchSite,',
+  ].join('\n'),
+  '$recheckLastAttemptAt = UpdateManager::readRecheckAttempt($paths->recheckAttemptFile);',
+  '        $recheckLastAttemptAt,',
+  '<?php if ($updateActions[\'updateTo\'] && is_string($latestVersion)): ?>',
+  '<?php elseif ($canManageUpdates && $updateActions[\'checkNow\']): ?>',
+  [
+    '        if (($statusResponse[\'state\'] ?? null) === \'running\') {',
+    '            $statusReleaseLockFree = UpdateManager::isReleaseLockFree($paths->releaseLockFile);',
+    '            $statusNow = time();',
+    '            $statusResponse = UpdateManager::statusForDisplay($statusResponse, $statusReleaseLockFree, $statusNow);',
+    '        }',
+  ].join('\n'),
+  'UpdateManager::recordRecheckAttempt($recheckNow, $paths->recheckAttemptFile)',
+  'if ($recheckAttemptSaved) {',
   'PackagePaths::SELF_UPDATE_COMMAND',
   '\'self_update\',',
   'sinkhole-about.php?update_status=1',
@@ -543,6 +590,102 @@ if (
   || aboutPage.includes('sprintf(\'pfSense %s %s\'') === false
 ) {
   throw new Error('The About page must compare raw edition IDs and keep its release label literal.');
+}
+
+if (aboutPage.includes('new FileLock(') === true) {
+  throw new Error('The About page must check the release lock through UpdateManager::isReleaseLockFree().');
+}
+
+if (aboutPage.includes('UpdateManager::readRecheckAttempt($paths->recheckAttemptFile),') === true) {
+  throw new Error('The About page must read the last recheck attempt before passing it into shouldRecheckOnLoad().');
+}
+
+if (
+  aboutPage.indexOf('UpdateManager::updateActions(')
+  > aboutPage.indexOf('UpdateManager::statusForDisplay($updateStatus')
+) {
+  throw new Error('The About page must choose its update buttons before it changes the shown status.');
+}
+
+if (
+  aboutPage.indexOf('UpdateManager::statusForDisplay($updateStatus')
+  > aboutPage.indexOf('$updateBarTone = match (true)')
+) {
+  throw new Error('The About page must pick its bar tone from the shown status.');
+}
+
+if (
+  aboutPage.indexOf('UpdateManager::statusForDisplay($statusResponse')
+  > aboutPage.indexOf('$updateActionError = null;')
+) {
+  throw new Error('The About status poll must report a stopped install before any other page logic.');
+}
+
+/**
+ * Check Package - Update Manager.
+ *
+ * Reads the update manager so the release lock check keeps its no-wait probe
+ * and always releases the lock it took.
+ *
+ * @since 1.4.1
+ */
+const updateManager = await readFile(
+  join(workspaceDirectory, 'port', 'files', 'usr', 'local', 'pkg', 'sinkhole', 'UpdateManager.php'),
+  'utf-8',
+);
+
+if (
+  updateManager.includes('public static function isReleaseLockFree(string $path = PackagePaths::RELEASE_LOCK_FILE): bool') === false
+  || updateManager.includes('$releaseLockFree = $releaseLockProbe->acquire(0);') === false
+  || updateManager.indexOf('$releaseLockFree = $releaseLockProbe->acquire(0);')
+  > updateManager.indexOf('$releaseLockProbe->release();')
+) {
+  throw new Error('The update manager must check the release lock without waiting and release it after.');
+}
+
+if (
+  updateManager.includes('public static function isTrustedFetchSite(?string $fetchSite): bool') === false
+  || updateManager.includes('&& self::isTrustedFetchSite($fetchSite)') === false
+) {
+  throw new Error('The update manager must check Sec-Fetch-Site before allowing a page-load recheck.');
+}
+
+if (
+  aboutPage.indexOf('UpdateManager::recordRecheckAttempt($recheckNow, $paths->recheckAttemptFile)')
+  > aboutPage.indexOf('exec($recheckCommand')
+) {
+  throw new Error('The About page must save its recheck attempt time before it runs the recheck.');
+}
+
+if (
+  aboutPage.indexOf('if ($recheckAttemptSaved) {') > aboutPage.indexOf('exec($recheckCommand')
+) {
+  throw new Error('The About page must skip the recheck when it cannot save the attempt time.');
+}
+
+/**
+ * Check Package - Package Command.
+ *
+ * Reads the installed command so the About page's page-load check keeps its
+ * notice-free, unmarked, and no-wait release-lock wiring.
+ *
+ * @since 1.4.1
+ */
+const packageCommand = await readFile(
+  join(workspaceDirectory, 'port', 'files', 'usr', 'local', 'sbin', 'sinkhole'),
+  'utf-8',
+);
+
+for (const packageCommandMarker of [
+  'case \'--page-load\'',
+  'UpdateManager::releaseLockWaitSeconds($pageLoad)',
+  '$markNotified = $pageLoad === false;',
+  '$manager->check($remoteNotifications, $fileNotice, $markNotified)',
+  '$noNotice === false && $pageLoad === false,',
+]) {
+  if (packageCommand.includes(packageCommandMarker) === false) {
+    throw new Error(`The package command is missing required content: ${packageCommandMarker}`);
+  }
 }
 
 /**

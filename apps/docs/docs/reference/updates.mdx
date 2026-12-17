@@ -38,7 +38,19 @@ The update bar shows the installed version, latest checked version, last check, 
 
 If a list, IP, or Bypass update is running, an About-tab install shows that it is waiting and starts after that task finishes. The wait is limited to 30 minutes.
 
-The About privilege is read-only. **Check Now** and **Update** are shown and accepted only for a logged-in user with the Sinkhole General settings privilege or pfSense's `page-all` privilege. An About-only user can still read the installed version, release status, and release link.
+The About privilege is read-only. **Check Now** and **Update to** are shown and accepted only for a logged-in user with the Sinkhole General settings privilege or pfSense's `page-all` privilege. An About-only user can still read the installed version, release status, and release link.
+
+When the saved check is more than an hour old, opening the About tab checks GitHub before the page loads, so a newer release shows up without waiting for the next scheduled check. Only a user who can use **Check Now** triggers it; an About-only user sees the saved check.
+
+The page can take up to about 10 seconds to open while it checks, and the check files no notice. Unlike **Check Now**, it doesn't record the version as seen, so the next scheduled check still raises the bell notice and any remote notification for it.
+
+If the check is stopped after about 10 seconds, or another check or install is already running, the tab waits 15 minutes before checking again. If the request to GitHub fails, including when GitHub takes more than 6 seconds to answer, that error is saved as the latest check, so the tab waits an hour.
+
+Either way, the page still opens without an error, and a saved failure shows on the next load. The check is skipped while a self-update is running or finished less than an hour ago, and when update checks are set to **Never**. It also runs only when the browser reports that the tab was opened from pfSense itself or from a typed address or bookmark, so a link or image on another site can't start it. Browsers that don't send this report skip the check; **Check Now** and the scheduled check still work there.
+
+If a self-update stops partway, for example after a reboot, the About tab shows **Check Now** again once the install has made no progress for a minute, even when update checks are set to **Never**. It also shows "The update stopped before it finished." instead of the last progress message.
+
+Clicking **Check Now**, the next scheduled check, or the check when the About tab opens clears the stopped update. It counts as succeeded when pfSense already reports the new version, and as failed otherwise. After a failure, **Update to** is offered again so you can retry.
 
 <img src={aboutUpdateBar} alt="About tab showing an available Sinkhole update with Update and What's New controls" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
@@ -52,7 +64,9 @@ An empty installed trust list means no signature is required, but checksum and p
 
 ## Update Locking \{#update-locking}
 
-Release checks and self-update serialize through `/var/run/sinkhole-release.lock`, waiting up to 30 seconds for another check or install. A release check never acquires the package task lock, so it can run during a list, IP, or Bypass update.
+Scheduled checks, **Check Now**, and self-update serialize through `/var/run/sinkhole-release.lock`, waiting up to 30 seconds for another check or install. The check when the About tab opens doesn't wait and skips instead.
+
+A release check never acquires the package task lock, so it can run during a list, IP, or Bypass update.
 
 Self-update takes the release lock first and then `/var/run/sinkhole-update.lock`. If a list, IP, or Bypass update holds the package task lock, the About progress line shows the wait for up to 30 minutes before the install fails.
 

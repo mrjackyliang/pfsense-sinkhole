@@ -28,12 +28,13 @@ Utilisez la commande fixe `/usr/local/sbin/sinkhole` pour les diagnostics et les
 | `sinkhole --redirect-check`            | Rapproche les règles souhaitées de redirection du DNS ordinaire et les ancres Bypass et IP chargées indépendamment. |
 | `sinkhole --check-updates`             | Vérifie la dernière version GitHub et synchronise l’avis de mise à jour planifié.                                   |
 | `sinkhole --check-updates --no-notice` | Vérifie la version sans déposer d’avis et enregistre une version plus récente comme signalée.                       |
+| `sinkhole --check-updates --page-load` | Comme `--no-notice`, mais n’enregistre rien comme signalé ; ignoré pendant un autre contrôle ou une installation.   |
 | `sinkhole --self-update`               | Attend une mise à jour de listes, IP ou Bypass, puis vérifie et installe la version en attente.                     |
 | `sinkhole --help`                      | Affiche la ligne d’utilisation prise en charge.                                                                     |
 
-Utilisez le chemin installé dans les automatisations, par exemple `/usr/local/sbin/sinkhole --refresh-clients`. Les modes s’excluent mutuellement et `--no-notice` est valable uniquement avec `--check-updates`.
+Utilisez le chemin installé dans les automatisations, par exemple `/usr/local/sbin/sinkhole --refresh-clients`. Les modes s’excluent mutuellement, et `--no-notice` et `--page-load` sont valables uniquement avec `--check-updates` et ne peuvent pas être combinés.
 
-Les contrôles de version attendent jusqu’à 30 secondes le verrou de version et ne prennent pas le verrou des tâches du paquet. La mise à jour automatique prend d’abord le verrou de version, puis attend jusqu’à 30 minutes qu’une mise à jour de listes DNS, Bypass ou IP libère le verrou des tâches du paquet.
+Les contrôles planifiés et ceux avec `--no-notice` attendent jusqu’à 30 secondes le verrou de version, ceux avec `--page-load` n’attendent pas, et aucun contrôle ne prend le verrou des tâches du paquet. La mise à jour automatique prend d’abord le verrou de version, puis attend jusqu’à 30 minutes qu’une mise à jour de listes DNS, Bypass ou IP libère le verrou des tâches du paquet.
 
 ## Fichiers persistants sous `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Les contrôles de version attendent jusqu’à 30 secondes le verrou de version 
 | `state.json`                            | État durable de compilation, déploiement, anciens réglages du Resolver, calendrier et suppression. |
 | `updates.json`                          | État du contrôle de la dernière version et de la déduplication des avis.                           |
 | `update-status.json`                    | Progression de la mise à jour détachée du paquet.                                                  |
+| `page-recheck.json`                     | Heure de début du dernier contrôle de version à l’ouverture de l’onglet About.                     |
 | `safesearch-targets.json`               | Dernières adresses valides des hôtes sécurisés pour SafeSearch.                                    |
 | `unbound/sinkhole/`                     | Miroir persistant facultatif de la génération compilée actuelle pour restaurer un disque mémoire.  |
 | `unbound/sinkhole.d/`                   | Miroir persistant facultatif du stockage des générations compilées.                                |

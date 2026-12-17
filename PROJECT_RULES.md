@@ -145,7 +145,7 @@ pfsense-sinkhole/
 | `/usr/local/sbin/sinkhole --refresh-clients`                           | Rebuilds the client map without the update or runtime locks                                                      |
 | `/usr/local/sbin/sinkhole --alerts`                                    | Processes block events and sends due notifications                                                               |
 | `/usr/local/sbin/sinkhole --redirect-check`                            | Reconciles wanted and loaded redirect, Bypass and IP rules                                                       |
-| `/usr/local/sbin/sinkhole --check-updates [--no-notice]`               | Checks the latest GitHub release                                                                                 |
+| `/usr/local/sbin/sinkhole --check-updates [--no-notice] [--page-load]` | Checks the latest GitHub release                                                                                 |
 | `/usr/local/sbin/sinkhole --self-update`                               | Downloads, verifies and installs the latest release                                                              |
 
 ### Environment Variables
@@ -529,7 +529,7 @@ and [Add IP Lists](apps/docs/docs/configure/lists.mdx#add-ip-lists).
 The docs own the walkthrough: [Package Updates](apps/docs/docs/reference/updates.mdx) (check
 schedules, notices, the About update bar, locking and the manual update command).
 
-- The Never schedule turns off only the scheduled release check.
+- The Never schedule turns off the scheduled release check and the About tab's automatic recheck, while Check Now remains available.
 - A version is offered only once its package and checksum are attached to the release, and its
   signature too when the trust list requires one.
 - Check Now and Update are hidden and rejected server-side unless the user has

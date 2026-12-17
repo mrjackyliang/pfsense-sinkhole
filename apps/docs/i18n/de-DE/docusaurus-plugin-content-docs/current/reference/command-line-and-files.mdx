@@ -28,12 +28,13 @@ Verwende den festen Befehl `/usr/local/sbin/sinkhole` für Diagnosen und dieselb
 | `sinkhole --redirect-check`            | Gleicht gewünschte Plain-DNS-Umleitungsregeln und die unabhängig geladenen Bypass- und IP-Anker ab.          |
 | `sinkhole --check-updates`             | Prüft das neueste GitHub-Release und synchronisiert den geplanten Aktualisierungshinweis.                    |
 | `sinkhole --check-updates --no-notice` | Prüft das Release ohne Hinweis und speichert eine neuere Version als gemeldet.                               |
+| `sinkhole --check-updates --page-load` | Wie `--no-notice`, speichert aber nichts als gemeldet; entfällt bei laufender Prüfung oder Installation.     |
 | `sinkhole --self-update`               | Wartet auf eine Listen-, IP- oder Bypass-Aktualisierung, prüft und installiert dann das vorgemerkte Release. |
 | `sinkhole --help`                      | Gibt die unterstützte Aufrufsyntax aus.                                                                      |
 
-Verwende in Automatisierungen den installierten Pfad, zum Beispiel `/usr/local/sbin/sinkhole --refresh-clients`. Die Modi schließen einander aus, und `--no-notice` ist nur zusammen mit `--check-updates` gültig.
+Verwende in Automatisierungen den installierten Pfad, zum Beispiel `/usr/local/sbin/sinkhole --refresh-clients`. Die Modi schließen einander aus, und `--no-notice` und `--page-load` sind jeweils nur zusammen mit `--check-updates` gültig und nicht miteinander kombinierbar.
 
-Release-Prüfungen warten bis zu 30 Sekunden auf die Release-Sperre und nehmen die Sperre für Paketaufgaben nicht in Anspruch. Die Selbstaktualisierung nimmt zuerst die Release-Sperre und wartet danach bis zu 30 Minuten darauf, dass eine laufende DNS-, Bypass- oder IP-Listenaktualisierung die Sperre für Paketaufgaben freigibt.
+Geplante Prüfungen und Prüfungen mit `--no-notice` warten bis zu 30 Sekunden auf die Release-Sperre, Prüfungen mit `--page-load` warten nicht, und keine Prüfung nimmt die Sperre für Paketaufgaben in Anspruch. Die Selbstaktualisierung nimmt zuerst die Release-Sperre und wartet danach bis zu 30 Minuten darauf, dass eine laufende DNS-, Bypass- oder IP-Listenaktualisierung die Sperre für Paketaufgaben freigibt.
 
 ## Persistente Dateien unter `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Release-Prüfungen warten bis zu 30 Sekunden auf die Release-Sperre und nehmen d
 | `state.json`                            | Dauerhafter Zustand von Kompilierung, Bereitstellung, vorheriger Resolver-Einstellung, Zeitplan und Entfernung. |
 | `updates.json`                          | Zustand der neuesten Release-Prüfung und Unterdrückung doppelter Hinweise.                                      |
 | `update-status.json`                    | Fortschritt der abgekoppelten Paket-Selbstaktualisierung.                                                       |
+| `page-recheck.json`                     | Startzeit der letzten Release-Prüfung beim Öffnen des About-Tabs.                                               |
 | `safesearch-targets.json`               | Letzte gültige Adressen der sicheren Hosts für SafeSearch.                                                      |
 | `unbound/sinkhole/`                     | Optionale persistente Spiegelung der aktuellen kompilierten Generation zur RAM-Disk-Wiederherstellung.          |
 | `unbound/sinkhole.d/`                   | Optionale persistente Spiegelung des Speichers kompilierter Generationen.                                       |

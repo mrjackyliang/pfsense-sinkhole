@@ -38,6 +38,20 @@ Traka ažuriranja prikazuje instaliranu verziju, posljednju provjerenu verziju, 
 
 Ako je pokrenuto ažuriranje lista, IP-a ili Bypass-a, instalacija s kartice About prikazuje da čeka i počinje kada se taj posao završi. Čekanje je ograničeno na 30 minuta.
 
+Privilegija About je samo za čitanje. **Check Now** i **Update to** prikazuju se i prihvataju samo za prijavljenog korisnika s privilegijom općih postavki Sinkhole ili pfSense privilegijom `page-all`. Korisnik koji ima samo privilegiju About i dalje može vidjeti instaliranu verziju, stanje izdanja i vezu do izdanja.
+
+Kada je zabilježena provjera starija od sat vremena, otvaranje kartice About provjerava GitHub prije učitavanja stranice, tako da se novije izdanje prikaže bez čekanja na sljedeću zakazanu provjeru. Pokreće je samo korisnik koji može koristiti **Check Now**; korisnik koji ima samo privilegiju About vidi zabilježenu provjeru.
+
+Otvaranje stranice može potrajati do oko 10 sekundi dok traje provjera, a provjera ne kreira obavijest. Za razliku od **Check Now**, ne bilježi verziju kao viđenu, pa sljedeća zakazana provjera i dalje kreira obavijest u zvonu i eventualnu udaljenu obavijest za nju.
+
+Ako se provjera zaustavi nakon otprilike 10 sekundi ili je druga provjera ili instalacija već pokrenuta, kartica čeka 15 minuta prije ponovne provjere. Ako zahtjev prema GitHubu ne uspije, uključujući kada GitHubu treba više od 6 sekundi za odgovor, ta se greška sprema kao posljednja provjera, pa kartica čeka sat vremena.
+
+U oba slučaja stranica se i dalje otvara bez greške, a zabilježeni neuspjeh prikazuje se pri sljedećem učitavanju. Provjera se preskače dok je samoažuriranje pokrenuto ili ako je završilo prije manje od sat vremena, kao i kada su provjere ažuriranja postavljene na **Never**. Također se pokreće samo kada preglednik prijavi da je kartica otvorena iz samog pfSensea ili s upisane adrese ili iz oznake, tako da je veza ili slika na drugoj stranici ne može pokrenuti. Preglednici koji ne šalju taj izvještaj preskaču provjeru; **Check Now** i zakazana provjera tamo i dalje rade.
+
+Ako se samoažuriranje zaustavi na pola puta, na primjer nakon ponovnog pokretanja, kartica About ponovo prikazuje **Check Now** kada instalacija minutu ne napreduje, čak i kada su provjere ažuriranja postavljene na **Never**. Prikazuje i "The update stopped before it finished." umjesto posljednje poruke o napretku.
+
+Klik na **Check Now**, sljedeća zakazana provjera ili provjera pri otvaranju kartice About čisti zaustavljeno ažuriranje. Računa se kao uspješno kada pfSense već prijavljuje novu verziju, a inače kao neuspješno. Nakon neuspjeha ponovo se nudi **Update to** kako biste mogli pokušati ponovo.
+
 <img src={aboutUpdateBar} alt="Kartica About prikazuje dostupno ažuriranje Sinkholea s kontrolama Update i What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Provjera prije instaliranja \{#verification-before-installation}
@@ -50,7 +64,9 @@ Prazna instalirana lista pouzdanih ključeva znači da potpis nije potreban, ali
 
 ## Zaključavanje ažuriranja \{#update-locking}
 
-Provjere izdanja i samoažuriranje usklađuju se putem `/var/run/sinkhole-release.lock` i čekaju do 30 sekundi na drugu provjeru ili instalaciju. Provjera izdanja nikada ne zaključava zadatke paketa, pa se može pokrenuti tokom ažuriranja lista, IP-a ili Bypass-a.
+Zakazane provjere, **Check Now** i samoažuriranje usklađuju se putem `/var/run/sinkhole-release.lock` i čekaju do 30 sekundi na drugu provjeru ili instalaciju. Provjera pri otvaranju kartice About ne čeka, nego se preskače.
+
+Provjera izdanja nikada ne zaključava zadatke paketa, pa se može pokrenuti tokom ažuriranja lista, IP-a ili Bypass-a.
 
 Samoažuriranje prvo uzima zaključavanje izdanja, a zatim `/var/run/sinkhole-update.lock`. Ako ažuriranje lista, IP-a ili Bypass-a drži zaključavanje zadatka paketa, red napretka na About prikazuje čekanje do 30 minuta prije neuspjeha instalacije.
 
@@ -63,5 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Prije pokretanja preuzmite stabilnu datoteku `.sha256` i uporedite njen hash s paketom kako je opisano u [Instaliranju](/docs/installation#verify-the-checksum). Opcija `-f` je potrebna kako bi `pkg` instalirao novu izgradnju čak i kada dolazi s istog stabilnog URL-a.
-
-Privilegija About je samo za čitanje. **Check Now** i **Update** prikazuju se i prihvataju samo za prijavljenog korisnika s privilegijom općih postavki Sinkhole ili pfSense privilegijom `page-all`. Korisnik koji ima samo privilegiju About i dalje može vidjeti instaliranu verziju, stanje izdanja i vezu do izdanja.

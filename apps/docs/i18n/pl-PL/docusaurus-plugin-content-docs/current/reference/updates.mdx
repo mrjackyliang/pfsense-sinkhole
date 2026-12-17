@@ -38,6 +38,20 @@ Przycisk **Update** pojawia się, gdy zapisana najnowsza wersja jest nowsza. Str
 
 Jeśli trwa aktualizacja list, IP lub Bypass, instalacja z About pokazuje oczekiwanie i rozpoczyna się po zakończeniu tego zadania. Czas oczekiwania jest ograniczony do 30 minut.
 
+Uprawnienie About jest tylko do odczytu. **Check Now** i **Update to** są wyświetlane i akceptowane tylko dla zalogowanego użytkownika z uprawnieniem do ustawień General Sinkhole albo uprawnieniem pfSense `page-all`. Użytkownik mający wyłącznie uprawnienie About nadal może odczytać zainstalowaną wersję, stan wydania i łącze do wydania.
+
+Gdy zapisana kontrola jest starsza niż godzina, otwarcie karty About sprawdza GitHub przed załadowaniem strony, dzięki czemu nowsze wydanie pojawia się bez czekania na następną zaplanowaną kontrolę. Uruchamia ją tylko użytkownik, który może używać **Check Now**; użytkownik mający wyłącznie uprawnienie About widzi zapisaną kontrolę.
+
+Podczas kontroli otwarcie strony może potrwać do około 10 sekund, a kontrola nie tworzy powiadomienia. W przeciwieństwie do **Check Now** nie zapisuje wersji jako widzianej, więc następna zaplanowana kontrola nadal wyświetli dla niej powiadomienie w dzwonku i ewentualne powiadomienie zdalne.
+
+Jeśli kontrola zostanie zatrzymana po około 10 sekundach albo trwa już inna kontrola lub instalacja, karta czeka 15 minut przed ponownym sprawdzeniem. Jeśli żądanie do GitHub nie powiedzie się, w tym gdy GitHub odpowiada dłużej niż 6 sekund, ten błąd zostaje zapisany jako ostatnia kontrola, więc karta czeka godzinę.
+
+W obu przypadkach strona i tak otwiera się bez błędu, a zapisany błąd pojawi się przy następnym załadowaniu. Kontrola jest pomijana, gdy trwa automatyczna aktualizacja lub zakończyła się mniej niż godzinę temu, a także gdy kontrole aktualizacji są ustawione na **Never**. Uruchamia się też tylko wtedy, gdy przeglądarka zgłasza, że kartę otwarto z samego pfSense albo z wpisanego adresu lub zakładki, dzięki czemu łącze lub obraz na innej stronie nie może jej uruchomić. Przeglądarki, które nie wysyłają tego zgłoszenia, pomijają kontrolę; **Check Now** i zaplanowana kontrola nadal w nich działają.
+
+Jeśli automatyczna aktualizacja zatrzyma się w połowie, na przykład po ponownym uruchomieniu, karta About znów pokazuje **Check Now**, gdy instalacja przez minutę nie robi postępów, nawet gdy kontrole aktualizacji są ustawione na **Never**. Pokazuje też "The update stopped before it finished." zamiast ostatniego komunikatu o postępie.
+
+Kliknięcie **Check Now**, następna zaplanowana kontrola lub kontrola przy otwarciu karty About czyści zatrzymaną aktualizację. Liczy się ona jako udana, gdy pfSense już zgłasza nową wersję, a w przeciwnym razie jako nieudana. Po niepowodzeniu **Update to** jest ponownie dostępne, aby można było spróbować jeszcze raz.
+
 <img src={aboutUpdateBar} alt="Karta About pokazująca dostępną aktualizację Sinkhole z elementami Update i What's New" width={1024} height={796} style={{maxWidth: '100%', height: 'auto'}} />
 
 ## Weryfikacja przed instalacją \{#verification-before-installation}
@@ -50,7 +64,9 @@ Pusta zainstalowana lista zaufania oznacza, że podpis nie jest wymagany, ale we
 
 ## Blokada aktualizacji \{#update-locking}
 
-Kontrole wydań i automatyczna aktualizacja są koordynowane przez `/var/run/sinkhole-release.lock` i czekają do 30 sekund na inną kontrolę lub instalację. Kontrola wydania nigdy nie zajmuje blokady zadań pakietu, więc może działać podczas aktualizacji list, IP lub Bypass.
+Zaplanowane kontrole, **Check Now** i automatyczna aktualizacja są koordynowane przez `/var/run/sinkhole-release.lock` i czekają do 30 sekund na inną kontrolę lub instalację. Kontrola przy otwarciu karty About nie czeka i zostaje pominięta.
+
+Kontrola wydania nigdy nie zajmuje blokady zadań pakietu, więc może działać podczas aktualizacji list, IP lub Bypass.
 
 Automatyczna aktualizacja najpierw zajmuje blokadę wydania, a następnie `/var/run/sinkhole-update.lock`. Jeśli aktualizacja list, IP lub Bypass utrzymuje blokadę zadań pakietu, wiersz postępu w About pokazuje oczekiwanie przez maksymalnie 30 minut, po czym instalacja kończy się niepowodzeniem.
 
@@ -63,6 +79,3 @@ pkg add -f https://github.com/mrjackyliang/pfsense-sinkhole/releases/latest/down
 ```
 
 Przed uruchomieniem pobierz stabilny zasób `.sha256` i porównaj jego skrót z pakietem zgodnie z opisem w sekcji [Instalacja](/docs/installation#verify-the-checksum). Flaga `-f` jest wymagana, aby `pkg` zainstalował nową kompilację nawet wtedy, gdy pochodzi z tego samego stabilnego adresu URL.
-
-Uprawnienie About jest tylko do odczytu. **Check Now** i **Update** są wyświetlane i akceptowane tylko dla zalogowanego użytkownika z uprawnieniem do ustawień General Sinkhole albo uprawnieniem pfSense `page-all`. Użytkownik mający wyłącznie uprawnienie About nadal może odczytać zainstalowaną wersję, stan wydania i łącze do wydania.
-

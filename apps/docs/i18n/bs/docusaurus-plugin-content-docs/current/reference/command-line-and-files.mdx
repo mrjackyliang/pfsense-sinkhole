@@ -28,12 +28,13 @@ Koristite fiksnu naredbu `/usr/local/sbin/sinkhole` za dijagnostiku i iste nači
 | `sinkhole --redirect-check`            | Usklađuje željena pravila preusmjeravanja običnog DNS-a i nezavisno učitana Bypass i IP sidra.   |
 | `sinkhole --check-updates`             | Provjerava najnovije GitHub izdanje i usklađuje zakazanu obavijest o ažuriranju.                 |
 | `sinkhole --check-updates --no-notice` | Provjerava izdanje bez obavijesti i bilježi noviju verziju kao prijavljenu.                      |
+| `sinkhole --check-updates --page-load` | Kao `--no-notice`, ali ništa ne bilježi kao prijavljeno i preskače se dok traje druga provjera.  |
 | `sinkhole --self-update`               | Čeka pokrenuto ažuriranje lista, IP-a ili Bypass-a, zatim provjerava i instalira izdanje u redu. |
 | `sinkhole --help`                      | Ispisuje podržani red upotrebe.                                                                  |
 
-U automatizaciji koristite instaliranu putanju, na primjer `/usr/local/sbin/sinkhole --refresh-clients`. Načini se međusobno isključuju, a `--no-notice` vrijedi samo uz `--check-updates`.
+U automatizaciji koristite instaliranu putanju, na primjer `/usr/local/sbin/sinkhole --refresh-clients`. Načini se međusobno isključuju, a `--no-notice` i `--page-load` vrijede samo uz `--check-updates` i ne mogu se kombinirati.
 
-Provjere izdanja čekaju do 30 sekundi na zaključavanje izdanja i ne uzimaju zaključavanje zadatka paketa. Samoažuriranje prvo uzima zaključavanje izdanja, a zatim do 30 minuta čeka da pokrenuto ažuriranje DNS, Bypass ili IP lista oslobodi zaključavanje zadatka paketa.
+Zakazane provjere i provjere sa `--no-notice` čekaju do 30 sekundi na zaključavanje izdanja, provjere sa `--page-load` ne čekaju, a nijedna provjera ne uzima zaključavanje zadatka paketa. Samoažuriranje prvo uzima zaključavanje izdanja, a zatim do 30 minuta čeka da pokrenuto ažuriranje DNS, Bypass ili IP lista oslobodi zaključavanje zadatka paketa.
 
 ## Trajne datoteke pod `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Provjere izdanja čekaju do 30 sekundi na zaključavanje izdanja i ne uzimaju za
 | `state.json`                            | Trajno stanje kompajliranja, postavljanja, prethodne postavke Resolvera, rasporeda i uklanjanja. |
 | `updates.json`                          | Stanje provjere najnovijeg izdanja i sprečavanja duplih obavijesti.                              |
 | `update-status.json`                    | Napredak odvojenog samoažuriranja paketa.                                                        |
+| `page-recheck.json`                     | Vrijeme početka posljednje provjere izdanja pri otvaranju kartice About.                         |
 | `safesearch-targets.json`               | Posljednje ispravne adrese sigurnih hostova za SafeSearch.                                       |
 | `unbound/sinkhole/`                     | Opcionalna trajna kopija trenutne kompajlirane generacije za oporavak RAM diska.                 |
 | `unbound/sinkhole.d/`                   | Opcionalna trajna kopija spremišta kompajliranih generacija.                                     |

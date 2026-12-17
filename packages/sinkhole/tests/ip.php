@@ -72,6 +72,7 @@ final class SinkholeIpTestDownloadClient implements DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array {
         throw new RuntimeException('Release requests are not part of the IP tests.');
     }
@@ -114,6 +115,7 @@ final class SinkholeIpFixtureDownloadClient implements DownloadClient
         string $userAgent,
         ?string $destinationPath = null,
         int $maximumBytes = 0,
+        int $timeoutSeconds = 20,
     ): array {
         throw new RuntimeException('Release requests are not part of the IP tests.');
     }

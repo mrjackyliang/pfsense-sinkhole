@@ -28,12 +28,13 @@ Use the fixed `/usr/local/sbin/sinkhole` command for diagnostics and the same ma
 | `sinkhole --redirect-check`            | Reconciles wanted plain-DNS redirect rules and the independently loaded Bypass and IP anchors. |
 | `sinkhole --check-updates`             | Checks the latest GitHub release and synchronizes the scheduled update notice.                 |
 | `sinkhole --check-updates --no-notice` | Checks the release without filing a notice and records a newer version as notified.            |
+| `sinkhole --check-updates --page-load` | Like `--no-notice`, but records nothing as notified and skips while a check or install runs.   |
 | `sinkhole --self-update`               | Waits for a running list, IP, or Bypass update, then verifies and installs the queued release. |
 | `sinkhole --help`                      | Prints the supported usage line.                                                               |
 
-Use the installed path in automation, for example `/usr/local/sbin/sinkhole --refresh-clients`. Modes are mutually exclusive, and `--no-notice` is valid only with `--check-updates`.
+Use the installed path in automation, for example `/usr/local/sbin/sinkhole --refresh-clients`. Modes are mutually exclusive; `--no-notice` and `--page-load` are each valid only with `--check-updates` and can't be combined.
 
-Release checks wait up to 30 seconds for the release lock and do not take the package task lock. Self-update takes the release lock first, then waits up to 30 minutes for a running DNS, Bypass, or IP list update to release the package task lock.
+Scheduled and `--no-notice` checks wait up to 30 seconds for the release lock, `--page-load` checks don't wait, and no check takes the package task lock. Self-update takes the release lock first, then waits up to 30 minutes for a running DNS, Bypass, or IP list update to release the package task lock.
 
 ## Persistent Files Under `/cf/conf/sinkhole` \{#persistent-files}
 
@@ -48,6 +49,7 @@ Release checks wait up to 30 seconds for the release lock and do not take the pa
 | `state.json`                            | Durable compile, deployment, previous Resolver setting, schedule, and removal state.    |
 | `updates.json`                          | Latest-release check and notice de-duplication state.                                   |
 | `update-status.json`                    | Detached package self-update progress.                                                  |
+| `page-recheck.json`                     | Start time of the About tab's last release check on opening.                            |
 | `safesearch-targets.json`               | Last good safe-host addresses for SafeSearch.                                           |
 | `unbound/sinkhole/`                     | Optional persistent mirror of the current compiled generation for RAM-disk restoration. |
 | `unbound/sinkhole.d/`                   | Optional persistent mirror of compiled generation storage.                              |
