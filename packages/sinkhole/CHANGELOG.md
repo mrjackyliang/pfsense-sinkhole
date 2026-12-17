@@ -1,5 +1,10 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.2 - 2026-12-17
+
+### UPDATED
+- Nova 0.66.0 and `@cbnventures/docusaurus-preset-nova` 0.66.0 for CookieGate 2.0.0 compatibility on the documentation site, and normalized Markdown table formatting in translated documentation.
+
 ## 1.4.1 - 2026-12-17
 
 ### FIXED
