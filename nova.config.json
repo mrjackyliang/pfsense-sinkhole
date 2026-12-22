@@ -445,7 +445,8 @@
   },
   "agents": [
     "claude-code",
-    "codex"
+    "codex",
+    "gemini"
   ],
   "recipes": {
     "docker": {
@@ -705,6 +706,9 @@
         "pfsense-sinkhole-project",
         "pfsense-sinkhole-docs"
       ]
+    },
+    "coverage": {
+      "minimum": 75
     },
     "lockStepVersioning": true,
     "runWorkspaces": {
