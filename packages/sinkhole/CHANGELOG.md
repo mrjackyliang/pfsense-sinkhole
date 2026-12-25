@@ -1,5 +1,11 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.4 - 2026-12-25
+
+### UPDATED
+- Nova 0.70.1 and `@cbnventures/docusaurus-preset-nova` 0.70.1, removing the hardcoded CookieGate privacy policy date so the documentation site reads it from the Website Privacy Addendum.
+- Local Nova linking script (`scripts/link-nova.mjs`) and conventions now support `NOVA_SKIP_LINK=1` to test against published npm packages.
+
 ## 1.4.3 - 2026-12-22
 
 ### UPDATED
