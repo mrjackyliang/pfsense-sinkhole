@@ -29,6 +29,13 @@ const clientRedirectsOptions: ClientRedirectsOptions = {
       );
     }
 
+    if (existingPath.endsWith('/privacy/') === true) {
+      return existingPath.replace(
+        '/privacy/',
+        '/website-privacy/',
+      );
+    }
+
     return undefined;
   },
 };
@@ -390,8 +397,8 @@ const config: DocusaurusNovaConfig = {
         endpoint: 'https://crumbs.liang.casa',
         bannerId: 'mrjackyliang-github-io',
         privacyPolicy: {
-          path: 'src/pages/website-privacy.mdx',
-          title: 'Website Privacy Addendum',
+          path: 'src/pages/privacy.mdx',
+          title: 'Privacy Policy Addendum',
         },
       },
 
@@ -695,11 +702,11 @@ const config: DocusaurusNovaConfig = {
           },
           {
             label: 'Terms of Use',
-            href: 'https://mrjackyliang.github.io/mrjackyliang/terms/',
+            href: '/terms/',
           },
           {
             label: 'Privacy Policy',
-            href: 'https://mrjackyliang.github.io/mrjackyliang/privacy/',
+            href: '/privacy/',
           },
         ],
       },

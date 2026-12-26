@@ -5,6 +5,7 @@ import config from '../../docusaurus.config.js';
 import type {
   Tests_ClientRedirects_CreateRedirects_CreateRedirects,
   Tests_ClientRedirects_CreateRedirects_MapsTheContextsPageToTheOldScopesPage_Redirects,
+  Tests_ClientRedirects_CreateRedirects_MapsThePrivacyPageToTheOldWebsitePrivacyPage_Redirects,
   Tests_ClientRedirects_CreateRedirects_PluginEntry,
   Tests_ClientRedirects_CreateRedirects_PluginOptions,
   Tests_ClientRedirects_CreateRedirects_ReturnsNoRedirectForOtherPages_Redirects,
@@ -27,6 +28,14 @@ describe('createRedirects', () => {
     const redirects: Tests_ClientRedirects_CreateRedirects_MapsTheContextsPageToTheOldScopesPage_Redirects = createRedirects('/docs/configure/contexts/');
 
     expect(redirects).toBe('/docs/configure/scopes/');
+
+    return;
+  });
+
+  it('maps the privacy page to the old website-privacy page', () => {
+    const redirects: Tests_ClientRedirects_CreateRedirects_MapsThePrivacyPageToTheOldWebsitePrivacyPage_Redirects = createRedirects('/privacy/');
+
+    expect(redirects).toBe('/website-privacy/');
 
     return;
   });

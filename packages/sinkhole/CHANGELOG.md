@@ -1,5 +1,11 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.5 - 2026-12-26
+
+### UPDATED
+- Nova 0.70.2 and `@cbnventures/docusaurus-preset-nova` 0.70.2.
+- The documentation site now serves project-specific Privacy Policy (`/privacy/`) and Terms of Use (`/terms/`) addenda in the footer and cookie window, replacing `/website-privacy/` with a redirect to `/privacy/`.
+
 ## 1.4.4 - 2026-12-25
 
 ### UPDATED

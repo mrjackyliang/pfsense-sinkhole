@@ -19,6 +19,13 @@ export type Tests_ClientRedirects_CreateRedirects_CreateRedirects = (existingPat
 export type Tests_ClientRedirects_CreateRedirects_MapsTheContextsPageToTheOldScopesPage_Redirects = string | string[] | undefined;
 
 /**
+ * Tests - Client Redirects - Create Redirects - Maps The Privacy Page To The Old Website Privacy Page.
+ *
+ * @since 0.0.0
+ */
+export type Tests_ClientRedirects_CreateRedirects_MapsThePrivacyPageToTheOldWebsitePrivacyPage_Redirects = string | string[] | undefined;
+
+/**
  * Tests - Client Redirects - Create Redirects - Returns No Redirect For Other Pages.
  *
  * @since 0.0.0
