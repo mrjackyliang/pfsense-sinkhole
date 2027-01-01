@@ -1,5 +1,10 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.6 - 2027-01-01
+
+### UPDATED
+- Nova 0.71.1 and `@cbnventures/docusaurus-preset-nova` 0.71.1.
+
 ## 1.4.5 - 2026-12-26
 
 ### UPDATED
