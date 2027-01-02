@@ -56,6 +56,7 @@ $invalidPosition = isset($_POST['invalid_position'])
 $actionMessage = null;
 $actionClass = 'info';
 $editing = null;
+$loadFailed = false;
 
 try {
     if ($invalidPosition !== null) {
@@ -82,11 +83,12 @@ try {
     $actionClass = 'danger';
     $identifier = '';
     $invalidPosition = null;
+    $loadFailed = true;
 }
 
 $isEditMode = $identifier !== '' || $invalidPosition !== null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_alert'])) {
+if (!$loadFailed && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_alert'])) {
     $submittedIdentifier = $identifier;
 
     try {

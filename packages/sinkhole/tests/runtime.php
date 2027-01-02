@@ -3066,4 +3066,165 @@ sinkholeTestRun([
             sinkholeTestRemoveTemporaryDirectory($directory);
         }
     },
+    'client map stages writes in storage directory without chmodding existing client directory' => static function (): void {
+        $directory = sinkholeTestTemporaryDirectory();
+
+        try {
+            $symlinkPaths = sinkholeRuntimeTestPaths($directory . '/symlink-storage');
+            mkdir($symlinkPaths->runtimeRootDirectory, 0755, true);
+            $outside = $directory . '/outside';
+            mkdir($outside, 0700, true);
+            symlink($outside, $symlinkPaths->runtimeStorageDirectory);
+
+            $source = new SinkholeRuntimeTestClientSource(
+                networks: [],
+                devices: [],
+                subnets: [],
+                mappings: [],
+                arp: [],
+                ndp: '',
+                leases: [],
+            );
+            $symlinkResult = (new ClientMap(
+                $symlinkPaths,
+                $source,
+                new StateStore($symlinkPaths->stateFile),
+            ))->refresh();
+
+            sinkholeTestAssertSame(
+                'error',
+                $symlinkResult['status'],
+                'Client map refresh must fail when runtime storage directory is a symlink.',
+            );
+            sinkholeTestAssertSame(
+                false,
+                file_exists($symlinkPaths->runtimeClientMapFile),
+                'Client map refresh must not write clients.json without a valid storage directory.',
+            );
+
+            $modePaths = sinkholeRuntimeTestPaths($directory . '/existing-mode');
+            mkdir($modePaths->runtimeClientDirectory, 0700, true);
+            $modeResult = (new ClientMap(
+                $modePaths,
+                $source,
+                new StateStore($modePaths->stateFile),
+            ))->refresh();
+
+            clearstatcache(true, $modePaths->runtimeClientDirectory);
+            sinkholeTestAssertSame(
+                'error',
+                $modeResult['status'],
+                'Client map refresh must fail instead of chmodding an existing directory with wrong mode.',
+            );
+            sinkholeTestAssertSame(
+                0700,
+                fileperms($modePaths->runtimeClientDirectory) & 0777,
+                'Client map refresh must not mutate permissions on an existing client directory.',
+            );
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($directory);
+        }
+    },
+    'compiler merges over 128 chunks with bounded fan-in in strict string order' => static function (): void {
+        $directory = sinkholeTestTemporaryDirectory();
+
+        try {
+            $paths = sinkholeRuntimeTestPaths($directory);
+            $store = new SavedListStore($paths);
+            $stateStore = new StateStore($paths->stateFile);
+            $compiler = new Compiler($paths, $store, $stateStore);
+
+            $fanInReflection = new ReflectionClassConstant(Compiler::class, 'MERGE_FAN_IN');
+            sinkholeTestAssertSame(
+                128,
+                $fanInReflection->getValue(),
+                'Compiler must bound chunk merge fan-in to 128 open handles.',
+            );
+
+            $domainBuildDir = $directory . '/domain-build';
+            mkdir($domainBuildDir, 0700, true);
+            $domainChunkPaths = [];
+
+            for ($chunk = 0; $chunk < 140; $chunk++) {
+                $chunkPath = sprintf('%s/chunk-%03d.tsv', $domainBuildDir, $chunk);
+                $lines = [
+                    sprintf("10.shared.example.test\t%s\t%d", DomainParser::EXACT, $chunk % 3),
+                    sprintf("2.shared.example.test\t%s\t%d", DomainParser::SUBTREE, $chunk % 2),
+                    sprintf("d%03d.example.test\t%s\t0", 139 - $chunk, DomainParser::SUBTREE),
+                ];
+                sort($lines, SORT_STRING);
+                file_put_contents($chunkPath, implode("\n", $lines) . "\n");
+                $domainChunkPaths[] = $chunkPath;
+            }
+
+            $domainOutput = $domainBuildDir . '/domains.tsv';
+            $mergeChunks = new ReflectionMethod(Compiler::class, 'mergeChunks');
+            $domainCount = $mergeChunks->invoke($compiler, $domainChunkPaths, $domainOutput);
+
+            sinkholeTestAssertSame(142, $domainCount, 'All 142 unique domains across 140 chunks must merge.');
+            $domainRows = file($domainOutput, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            sinkholeTestAssertTrue(is_array($domainRows) && count($domainRows) === 142, 'Merged domain row count must match.');
+            sinkholeTestAssertSame(
+                "10.shared.example.test\t0,1,2\t",
+                $domainRows[0],
+                '10.shared.example.test must sort before 2.shared.example.test in strict string order and merge bits.',
+            );
+            sinkholeTestAssertSame(
+                "2.shared.example.test\t\t0,1",
+                $domainRows[1],
+                '2.shared.example.test must follow 10.shared.example.test with merged subtree bits.',
+            );
+            sinkholeTestAssertSame(
+                "d000.example.test\t\t0",
+                $domainRows[2],
+                'Reverse-ordered chunk domains must merge into ascending order.',
+            );
+            sinkholeTestAssertSame(
+                "d139.example.test\t\t0",
+                $domainRows[141],
+                'Final merged domain must be d139.example.test.',
+            );
+
+            $bypassBuildDir = $directory . '/bypass-build';
+            mkdir($bypassBuildDir, 0700, true);
+            $bypassChunkPaths = [];
+
+            for ($chunk = 0; $chunk < 140; $chunk++) {
+                $chunkPath = sprintf('%s/bypass-%03d.tsv', $bypassBuildDir, $chunk);
+                $lines = [
+                    sprintf("10.bypass.example.test\t%s\t%d", DomainParser::EXACT, $chunk % 2),
+                    sprintf("2.bypass.example.test\t%s\t0", DomainParser::SUBTREE),
+                    sprintf("b%03d.example.test\t%s\t1", 139 - $chunk, DomainParser::SUBTREE),
+                ];
+                sort($lines, SORT_STRING);
+                file_put_contents($chunkPath, implode("\n", $lines) . "\n");
+                $bypassChunkPaths[] = $chunkPath;
+            }
+
+            $bypassOutput = $bypassBuildDir . '/bypass.tsv';
+            $mergeBypassChunks = new ReflectionMethod(Compiler::class, 'mergeBypassChunks');
+            $bypassCount = $mergeBypassChunks->invoke($compiler, $bypassChunkPaths, $bypassOutput, [0, 1]);
+
+            sinkholeTestAssertSame(142, $bypassCount, 'All 142 unique bypass domains across 140 chunks must merge.');
+            $bypassRows = file($bypassOutput, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            sinkholeTestAssertTrue(is_array($bypassRows) && count($bypassRows) === 142, 'Merged bypass row count must match.');
+            sinkholeTestAssertSame(
+                "10.bypass.example.test\t0,1\t",
+                $bypassRows[0],
+                '10.bypass.example.test must sort before 2.bypass.example.test and merge bits.',
+            );
+            sinkholeTestAssertSame(
+                "2.bypass.example.test\t\t0",
+                $bypassRows[1],
+                '2.bypass.example.test must follow 10.bypass.example.test.',
+            );
+            sinkholeTestAssertSame(
+                "b139.example.test\t\t1",
+                $bypassRows[141],
+                'Final merged bypass domain must be b139.example.test.',
+            );
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($directory);
+        }
+    },
 ]);

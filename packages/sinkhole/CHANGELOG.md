@@ -1,5 +1,15 @@
 # pfsense-pkg-sinkhole
 
+## 1.4.7 - 2027-01-02
+
+### UPDATED
+- Nova 0.71.2 and `@cbnventures/docusaurus-preset-nova` 0.71.2, and updated documentation UI and error-page translations across all 17 non-English locales.
+
+### FIXED
+- Client map refreshes and boot-time restores now stage temporary files in the root-owned storage directory and verify the client directory mode without modifying existing directory permissions.
+- WebGUI edit pages for lists, bypass lists, IP lists, alerts, and clients no longer save a new duplicate entry when a submitted form references an item that failed to load.
+- Large multi-list builds now bound open chunk handles during domain and bypass merges so compilation does not exhaust file descriptors.
+
 ## 1.4.6 - 2027-01-01
 
 ### UPDATED

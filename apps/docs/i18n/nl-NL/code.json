@@ -142,5 +142,25 @@
   },
   "home.showcase.services.title": {
     "message": "pfSense.home.arpa - Firewall: Sinkhole: Diensten"
+  },
+  "home.preview.query": {
+    "message": "DNS-query",
+    "description": "Queried-name label in the DNS decision preview."
+  },
+  "home.preview.client": {
+    "message": "Clientadres",
+    "description": "Client-address label in the DNS decision preview."
+  },
+  "home.showcase.status.label": {
+    "message": "Statusoverzicht",
+    "description": "Front page screenshot tab for the Status page."
+  },
+  "home.showcase.scopes.title": {
+    "message": "pfSense.home.arpa - Firewall: Sinkhole: Clientoverzicht",
+    "description": "Browser tab title of the Clients screenshot on the front page, as the pfSense WebGUI shows it."
+  },
+  "home.showcase.status.title": {
+    "message": "pfSense.home.arpa - Firewall: Sinkhole: Statusoverzicht",
+    "description": "Browser tab title of the Status screenshot on the front page, as the pfSense WebGUI shows it."
   }
 }

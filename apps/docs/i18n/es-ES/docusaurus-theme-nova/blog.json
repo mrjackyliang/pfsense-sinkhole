@@ -1,5 +1,9 @@
 {
   "layout.description": {
     "message": "Lanzamientos e hitos"
+  },
+  "layout.heading": {
+    "message": "El blog",
+    "description": "The blog list page heading"
   }
 }

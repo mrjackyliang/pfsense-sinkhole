@@ -287,6 +287,7 @@ $actionMessage = null;
 $actionClass = 'info';
 $editing = null;
 $sourceRow = null;
+$loadFailed = false;
 
 try {
     if ($invalidPosition !== null) {
@@ -326,11 +327,12 @@ try {
     $identifier = '';
     $invalidPosition = null;
     $sourceRow = null;
+    $loadFailed = true;
 }
 
 $isEditMode = $identifier !== '' || $invalidPosition !== null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (!$loadFailed && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $submittedIdentifier = $identifier;
 
     try {

@@ -1,5 +1,9 @@
 {
   "layout.description": {
     "message": "Wydania i kamienie milowe"
+  },
+  "layout.heading": {
+    "message": "Blog projektu",
+    "description": "The blog list page heading"
   }
 }

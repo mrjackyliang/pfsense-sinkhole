@@ -108,7 +108,11 @@ final class ClientMap
                     throw new RuntimeException('The Sinkhole client map exceeds its size limit.');
                 }
 
-                $this->writeMap($this->paths->runtimeClientDirectory, $contents);
+                $this->writeMap(
+                    $this->paths->runtimeClientDirectory,
+                    $this->paths->runtimeStorageDirectory,
+                    $contents,
+                );
             } else {
                 $map['generated_at'] = (string) $existing['generated_at'];
                 $contents = $this->encode($map, true);
@@ -121,7 +125,11 @@ final class ClientMap
                     !is_array($mirror)
                     || ($mirror['content_digest'] ?? null) !== $map['content_digest']
                 ) {
-                    $this->writeMap($this->paths->mirrorClientDirectory, $contents);
+                    $this->writeMap(
+                        $this->paths->mirrorClientDirectory,
+                        $this->paths->mirrorStorageDirectory,
+                        $contents,
+                    );
                 }
             }
 
@@ -762,16 +770,23 @@ final class ClientMap
      *
      * Atomically replaces one root-owned, world-readable map in its final directory.
      *
-     * @param string $directory - Client map directory.
-     * @param string $contents - Encoded map.
+     * @param string $directory        - Client map directory.
+     * @param string $storageDirectory - Root-owned storage directory for staging writes.
+     * @param string $contents         - Encoded map.
      *
      * @return void
      *
      * @since 1.0.0
      * @private
      */
-    private function writeMap(string $directory, string $contents): void
+    private function writeMap(string $directory, string $storageDirectory, string $contents): void
     {
+        FileSystem::ensureOwnedDirectory(
+            $storageDirectory,
+            0755,
+            $this->paths->storageUser,
+            $this->paths->storageGroup,
+        );
         FileSystem::ensureReplaceableOwnedDirectory(
             $directory,
             0755,
@@ -779,8 +794,14 @@ final class ClientMap
             $this->paths->storageGroup,
         );
 
-        if (chmod($directory, 0755) === false) {
-            throw new RuntimeException('Unable to set the client map directory mode.');
+        $status = @lstat($directory);
+
+        if (
+            !is_array($status)
+            || ($status['mode'] & 0170000) !== 0040000
+            || ($status['mode'] & 0777) !== 0755
+        ) {
+            throw new RuntimeException('Unable to verify the client map directory mode.');
         }
 
         if (
@@ -798,7 +819,7 @@ final class ClientMap
         }
 
         $path = $directory . '/clients.json';
-        AtomicFile::write($path, $contents, 0644);
+        AtomicFile::write($path, $contents, 0644, $storageDirectory);
 
         if ($this->paths->storageUser !== '' && lchown($path, $this->paths->storageUser) === false) {
             throw new RuntimeException('Unable to set the client map owner.');

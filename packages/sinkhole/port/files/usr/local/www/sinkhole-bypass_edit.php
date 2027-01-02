@@ -79,6 +79,8 @@ $actionMessage = null;
 $actionClass = 'info';
 $editing = null;
 
+$loadFailed = false;
+
 try {
     if ($invalidPosition !== null) {
         foreach ($invalidRows as $invalidRow) {
@@ -110,11 +112,12 @@ try {
     $actionClass = 'danger';
     $identifier = '';
     $invalidPosition = null;
+    $loadFailed = true;
 }
 
 $isEditMode = $identifier !== '' || $invalidPosition !== null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_bypass_list'])) {
+if (!$loadFailed && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_bypass_list'])) {
     $submittedIdentifier = $identifier;
 
     try {

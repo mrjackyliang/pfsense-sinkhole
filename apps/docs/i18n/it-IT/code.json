@@ -151,5 +151,13 @@
   },
   "home.showcase.status.title": {
     "message": "pfSense.home.arpa - Firewall: Sinkhole: Stato"
+  },
+  "home.preview.query": {
+    "message": "Richiesta",
+    "description": "Queried-name label in the DNS decision preview."
+  },
+  "home.preview.client": {
+    "message": "Indirizzo client",
+    "description": "Client-address label in the DNS decision preview."
   }
 }

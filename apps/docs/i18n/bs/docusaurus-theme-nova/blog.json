@@ -1,5 +1,9 @@
 {
   "layout.description": {
     "message": "Izdanja i prekretnice"
+  },
+  "layout.heading": {
+    "message": "Blog projekta",
+    "description": "The blog list page heading"
   }
 }

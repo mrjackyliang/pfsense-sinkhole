@@ -154,5 +154,9 @@
   },
   "home.showcase.status.title": {
     "message": "pfSense.home.arpa - Brannmur: Sinkhole: Status"
+  },
+  "home.showcase.status.label": {
+    "message": "Statusoversikt",
+    "description": "Front page screenshot tab for the Status page."
   }
 }

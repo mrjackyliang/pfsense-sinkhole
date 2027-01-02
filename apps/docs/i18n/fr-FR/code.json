@@ -151,5 +151,13 @@
   },
   "home.showcase.status.title": {
     "message": "pfSense.home.arpa - Pare-feu: Sinkhole: État"
+  },
+  "home.preview.client": {
+    "message": "Adresse du client",
+    "description": "Client-address label in the DNS decision preview."
+  },
+  "home.showcase.services.label": {
+    "message": "Services bloqués",
+    "description": "Front page screenshot tab for the Blocked Services page."
   }
 }

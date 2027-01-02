@@ -349,14 +349,20 @@ restore_clients() {
     umask "${old_umask}"
   fi
 
-  chmod 0755 "${runtime_clients}"
+  if [ -L "${runtime_clients}" ] || [ ! -d "${runtime_clients}" ] \
+    || ! client_mode="$(stat -f '%Lp' "${runtime_clients}" 2>/dev/null)" \
+    || [ "${client_mode}" != '755' ]; then
+    report_failure 'Unable to prepare the Sinkhole client map directory.'
+    return 1
+  fi
+
   chown -h "${root_user}:${root_group}" "${runtime_clients}"
 
   attempt=0
 
   while [ "${attempt}" -lt 10 ]; do
     client_suffix="$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
-    candidate_clients="${runtime_clients}/.clients-${client_suffix}"
+    candidate_clients="${runtime_storage}/.clients-${client_suffix}"
 
     if [ ! -e "${candidate_clients}" ] && [ ! -L "${candidate_clients}" ]; then
       if install -m 0644 "${source_file}" "${candidate_clients}" 2>/dev/null; then

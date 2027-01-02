@@ -55,6 +55,7 @@ $invalidPosition = isset($_POST['invalid_position'])
     ? (int) $_POST['invalid_position']
     : (isset($_GET['invalid_position']) ? (int) $_GET['invalid_position'] : null);
 $editing = null;
+$loadFailed = false;
 
 try {
     if ($invalidPosition !== null) {
@@ -81,11 +82,12 @@ try {
     $actionClass = 'danger';
     $identifier = '';
     $invalidPosition = null;
+    $loadFailed = true;
 }
 
 $isEditMode = $identifier !== '' || $invalidPosition !== null;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_list'])) {
+if (!$loadFailed && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_list'])) {
     $submittedIdentifier = $identifier;
 
     try {

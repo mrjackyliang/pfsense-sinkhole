@@ -474,4 +474,51 @@ assert_log \
 	'Sinkhole module mirror is unavailable.' \
 	"${status_write_failure_error_log}"
 
+symlink_clients_runtime="${temporary_directory}/symlink-clients-runtime"
+symlink_clients_log="${temporary_directory}/symlink-clients.log"
+symlink_clients_boot_status="${temporary_directory}/symlink-clients.status"
+symlink_clients_target="${temporary_directory}/sensitive-target"
+
+mkdir -p "${symlink_clients_runtime}"
+printf '%s\n' 'sensitive' >"${symlink_clients_target}"
+chmod 0600 "${symlink_clients_target}"
+ln -s "${symlink_clients_target}" "${symlink_clients_runtime}/sinkhole-clients"
+: >"${symlink_clients_log}"
+
+run_restore \
+	"${mirror_root}" \
+	"${symlink_clients_runtime}" \
+	"${symlink_clients_log}" \
+	"${symlink_clients_boot_status}"
+
+assert_mode 600 "${symlink_clients_target}"
+assert_mode 755 "${symlink_clients_runtime}/sinkhole-clients"
+assert_mode 644 "${symlink_clients_runtime}/sinkhole-clients/clients.json"
+
+existing_mode_runtime="${temporary_directory}/existing-mode-runtime"
+existing_mode_log="${temporary_directory}/existing-mode.log"
+existing_mode_boot_status="${temporary_directory}/existing-mode.status"
+
+mkdir -p "${existing_mode_runtime}/sinkhole-clients"
+chmod 0700 "${existing_mode_runtime}/sinkhole-clients"
+: >"${existing_mode_log}"
+
+
+if run_restore \
+	"${mirror_root}" \
+	"${existing_mode_runtime}" \
+	"${existing_mode_log}" \
+	"${existing_mode_boot_status}" 2>"${temporary_directory}/existing-mode.error"; then
+	echo 'FAIL: boot restore accepted a client map directory with mode 0700.' >&2
+	exit 1
+fi
+
+assert_mode 700 "${existing_mode_runtime}/sinkhole-clients"
+assert_log daemon.err 'Unable to prepare the Sinkhole client map directory.' "${existing_mode_log}"
+
+if [ -e "${existing_mode_runtime}/sinkhole-clients/clients.json" ]; then
+	echo 'FAIL: boot restore installed a client map in an unusable directory.' >&2
+	exit 1
+fi
+
 echo 'PASS restore runtime ownership, mode, boot-status, logging and cleanup boundaries'

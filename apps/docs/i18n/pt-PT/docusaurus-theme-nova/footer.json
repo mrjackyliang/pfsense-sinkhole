@@ -62,5 +62,13 @@
   "copyright": {
     "message": "Copyright © 2026 Jacky Liang. MIT.",
     "description": "The footer copyright text"
+  },
+  "sections.legal.1.label": {
+    "message": "Termos de utilização",
+    "description": "Label of link 2 in footer section \"legal\""
+  },
+  "sections.legal.2.label": {
+    "message": "Política de privacidade",
+    "description": "Label of link 3 in footer section \"legal\""
   }
 }

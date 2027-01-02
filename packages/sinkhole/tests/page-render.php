@@ -456,12 +456,14 @@ function sinkholePageRenderFixture(string $name): array
         ]);
     }
 
-    if ($name === 'lists-edit-add' || $name === 'lists-edit') {
+    if ($name === 'lists-edit-add' || $name === 'lists-edit' || $name === 'lists-edit-stale-post') {
         $get = [];
+        $post = [];
         $state = [[
             'path' => ['editing'],
             'expected' => null,
         ]];
+        $expected = ['data-sinkhole-test-form'];
 
         if ($name === 'lists-edit') {
             $get['id'] = $listOne;
@@ -469,13 +471,27 @@ function sinkholePageRenderFixture(string $name): array
                 'path' => ['editing', 'id'],
                 'expected' => $listOne,
             ];
+        } elseif ($name === 'lists-edit-stale-post') {
+            $deletedId = str_repeat('0', 32);
+            $post = [
+                'list_id' => $deletedId,
+                'list_name' => 'Stale List',
+                'list_url' => 'https://lists.example.invalid/stale.txt',
+                'save_list' => 'Save',
+            ];
+            $state[] = [
+                'path' => ['lists'],
+                'expected_count' => 2,
+            ];
+            $expected[] = 'alert-danger';
         }
 
         return array_replace($base, [
             'page' => 'sinkhole-lists_edit.php',
             'get' => $get,
+            'post' => $post,
             'state' => $state,
-            'expected' => ['data-sinkhole-test-form'],
+            'expected' => $expected,
             'unexpected' => ['name="list_global"'],
         ]);
     }
@@ -1241,6 +1257,108 @@ function sinkholePageRenderFixture(string $name): array
                 'name="catalog_category"',
                 'name="catalog_group_by"',
             ],
+        ]);
+    }
+
+    if ($name === 'bypass-edit-stale-post') {
+        $deletedId = str_repeat('0', 32);
+
+        return array_replace($base, [
+            'page' => 'sinkhole-bypass_edit.php',
+            'post' => [
+                'list_id' => $deletedId,
+                'list_name' => 'Stale Bypass List',
+                'list_url' => 'https://lists.example.invalid/stale-bypass.txt',
+                'list_kind' => 'encrypted_dns',
+                'save_bypass_list' => 'Save',
+            ],
+            'state' => [
+                ['path' => ['editing'], 'expected' => null],
+                ['path' => ['lists'], 'expected_count' => 2],
+            ],
+            'expected' => ['data-sinkhole-test-form', 'alert-danger'],
+        ]);
+    }
+
+    if ($name === 'ip-edit-stale-post') {
+        $deletedId = str_repeat('0', 32);
+
+        return array_replace($base, [
+            'page' => 'sinkhole-ip_edit.php',
+            'post' => [
+                'list_id' => $deletedId,
+                'list_name' => 'Stale IP List',
+                'list_url' => 'https://lists.example.invalid/stale-ip.txt',
+                'list_family' => 'ipv4',
+                'save_ip_list' => 'Save',
+            ],
+            'state' => [
+                ['path' => ['editing'], 'expected' => null],
+                ['path' => ['lists'], 'expected_count' => 3],
+            ],
+            'expected' => ['data-sinkhole-test-form', 'alert-danger'],
+        ]);
+    }
+
+    if ($name === 'alerts-edit-stale-post') {
+        $deletedId = str_repeat('0', 32);
+
+        return array_replace($base, [
+            'page' => 'sinkhole-alerts_edit.php',
+            'post' => [
+                'alert_id' => $deletedId,
+                'alert_description' => 'Stale Alert',
+                'alert_lists_any' => 'on',
+                'alert_clients_everyone' => 'on',
+                'alert_repeat_minutes' => '15',
+                'alert_notice' => 'on',
+                'save_alert' => 'Save',
+            ],
+            'state' => [
+                ['path' => ['editing'], 'expected' => null],
+                ['path' => ['alerts'], 'expected_count' => 2],
+            ],
+            'expected' => ['data-sinkhole-test-form', 'alert-danger'],
+        ]);
+    }
+
+    if ($name === 'clients-edit-network-stale-post') {
+        $deletedId = str_repeat('0', 32);
+
+        return array_replace($base, [
+            'page' => 'sinkhole-clients_edit.php',
+            'post' => [
+                'client_type' => 'network',
+                'client_id' => $deletedId,
+                'network_interface' => 'opt1',
+                'save_network' => 'Save',
+            ],
+            'state' => [
+                ['path' => ['editing'], 'expected' => null],
+                ['path' => ['networks'], 'expected_count' => 2],
+            ],
+            'expected' => ['data-sinkhole-test-form', 'alert-danger'],
+        ]);
+    }
+
+    if ($name === 'clients-edit-device-stale-post') {
+        $deletedId = str_repeat('0', 32);
+
+        return array_replace($base, [
+            'page' => 'sinkhole-clients_edit.php',
+            'post' => [
+                'client_type' => 'device',
+                'client_id' => $deletedId,
+                'device_name' => 'Stale Device',
+                'device_identifier_type' => ['ip'],
+                'device_identifier_value' => ['192.0.2.250'],
+                'save_device' => 'Save',
+            ],
+            'state' => [
+                ['path' => ['editing'], 'expected' => null],
+                ['path' => ['devices'], 'expected_count' => 2],
+            ],
+            'expected' => ['data-sinkhole-test-form', 'alert-danger'],
         ]);
     }
 
@@ -3471,6 +3589,12 @@ function sinkholePageRenderWorker(string $fixtureName): void
         // to the worker instead and the poll's answer can be checked.
         if ($fixture['page'] === 'sinkhole-about.php') {
             $source = str_replace("\n    exit;\n}", "\n    return;\n}", $source);
+        } elseif (str_ends_with($fixture['page'], '_edit.php')) {
+            $source = str_replace(
+                "        exit;\n",
+                "        throw new RuntimeException('Unexpected redirect/exit during edit page render.');\n",
+                $source,
+            );
         }
         $renderPath = $root . '/' . $fixture['page'];
         sinkholePageRenderWriteFile($renderPath, $source);
@@ -3601,6 +3725,12 @@ $fixtures = [
     'lists-catalog',
     'lists-edit-add',
     'lists-edit',
+    'lists-edit-stale-post',
+    'bypass-edit-stale-post',
+    'ip-edit-stale-post',
+    'alerts-edit-stale-post',
+    'clients-edit-network-stale-post',
+    'clients-edit-device-stale-post',
     'lists-kind-tabs',
     'lists-bypass-used-by',
     'lists-ip-used-by',

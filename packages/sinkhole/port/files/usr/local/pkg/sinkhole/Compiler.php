@@ -13,6 +13,7 @@ use PfSense\Sinkhole\Domain\SafeSearchEngines;
 use PfSense\Sinkhole\Domain\ServiceConfiguration;
 use PfSense\Sinkhole\Domain\ServiceRegistry;
 use RuntimeException;
+use SplMinHeap;
 use Throwable;
 
 require_once(__DIR__ . '/AtomicFile.php');
@@ -116,6 +117,17 @@ final class Compiler
      * @private
      */
     private const CHUNK_RECORD_LIMIT = 50000;
+
+    /**
+     * Compiler - Merge Fan-In.
+     *
+     * Bounds simultaneously open chunk file handles during multi-way merges so
+     * large multi-list builds never exhaust file descriptors.
+     *
+     * @since 1.4.7
+     * @private
+     */
+    private const MERGE_FAN_IN = 128;
 
     /**
      * Compiler - State Store.
@@ -1181,7 +1193,8 @@ final class Compiler
         }
 
         $handles = [];
-        $currentRecords = [];
+        $heap = $this->createChunkMergeHeap();
+        $intermediatePaths = [];
         $domainCount = 0;
         $currentDomain = null;
         $exactBits = [];
@@ -1189,7 +1202,14 @@ final class Compiler
         $validBits = array_fill_keys($sourceBits, true);
 
         try {
-            foreach ($chunkPaths as $index => $chunkPath) {
+            $activeChunkPaths = $this->reduceChunks(
+                $chunkPaths,
+                dirname($outputPath),
+                'bypass-chunk',
+                $intermediatePaths,
+            );
+
+            foreach ($activeChunkPaths as $index => $chunkPath) {
                 $handle = fopen($chunkPath, 'rb');
 
                 if ($handle === false) {
@@ -1200,24 +1220,15 @@ final class Compiler
                 $record = fgets($handle);
 
                 if ($record !== false) {
-                    $currentRecords[$index] = rtrim($record, "\r\n");
+                    $heap->insert([rtrim($record, "\r\n"), $index]);
                 }
             }
 
-            while ($currentRecords !== []) {
-                $smallestIndex = null;
-                $smallestRecord = null;
-
-                foreach ($currentRecords as $index => $record) {
-                    if ($smallestRecord === null || strcmp($record, $smallestRecord) < 0) {
-                        $smallestIndex = $index;
-                        $smallestRecord = $record;
-                    }
-                }
-
-                if ($smallestIndex === null || $smallestRecord === null) {
-                    throw new RuntimeException('Unable to merge Bypass compiler chunks.');
-                }
+            while (!$heap->isEmpty()) {
+                /** @var array{0: string, 1: int} $entry */
+                $entry = $heap->extract();
+                $smallestRecord = $entry[0];
+                $smallestIndex = $entry[1];
 
                 $fields = explode("\t", $smallestRecord);
 
@@ -1260,10 +1271,8 @@ final class Compiler
 
                 $nextRecord = fgets($handles[$smallestIndex]);
 
-                if ($nextRecord === false) {
-                    unset($currentRecords[$smallestIndex]);
-                } else {
-                    $currentRecords[$smallestIndex] = rtrim($nextRecord, "\r\n");
+                if ($nextRecord !== false) {
+                    $heap->insert([rtrim($nextRecord, "\r\n"), $smallestIndex]);
                 }
             }
 
@@ -1283,6 +1292,12 @@ final class Compiler
         } finally {
             foreach ($handles as $handle) {
                 fclose($handle);
+            }
+
+            foreach ($intermediatePaths as $intermediatePath) {
+                if (is_file($intermediatePath)) {
+                    @unlink($intermediatePath);
+                }
             }
 
             fclose($output);
@@ -2304,14 +2319,22 @@ final class Compiler
         }
 
         $handles = [];
-        $currentRecords = [];
+        $heap = $this->createChunkMergeHeap();
+        $intermediatePaths = [];
         $domainCount = 0;
         $currentDomain = null;
         $exactBits = [];
         $subtreeBits = [];
 
         try {
-            foreach ($chunkPaths as $index => $chunkPath) {
+            $activeChunkPaths = $this->reduceChunks(
+                $chunkPaths,
+                dirname($outputPath),
+                'domain-chunk',
+                $intermediatePaths,
+            );
+
+            foreach ($activeChunkPaths as $index => $chunkPath) {
                 $handle = fopen($chunkPath, 'rb');
 
                 if ($handle === false) {
@@ -2322,24 +2345,15 @@ final class Compiler
                 $record = fgets($handle);
 
                 if ($record !== false) {
-                    $currentRecords[$index] = rtrim($record, "\r\n");
+                    $heap->insert([rtrim($record, "\r\n"), $index]);
                 }
             }
 
-            while (count($currentRecords) > 0) {
-                $smallestIndex = null;
-                $smallestRecord = null;
-
-                foreach ($currentRecords as $index => $record) {
-                    if ($smallestRecord === null || strcmp($record, $smallestRecord) < 0) {
-                        $smallestIndex = $index;
-                        $smallestRecord = $record;
-                    }
-                }
-
-                if ($smallestIndex === null || $smallestRecord === null) {
-                    throw new RuntimeException('Unable to merge compiler chunks.');
-                }
+            while (!$heap->isEmpty()) {
+                /** @var array{0: string, 1: int} $entry */
+                $entry = $heap->extract();
+                $smallestRecord = $entry[0];
+                $smallestIndex = $entry[1];
 
                 $fields = explode("\t", $smallestRecord);
 
@@ -2373,10 +2387,8 @@ final class Compiler
 
                 $nextRecord = fgets($handles[$smallestIndex]);
 
-                if ($nextRecord === false) {
-                    unset($currentRecords[$smallestIndex]);
-                } else {
-                    $currentRecords[$smallestIndex] = rtrim($nextRecord, "\r\n");
+                if ($nextRecord !== false) {
+                    $heap->insert([rtrim($nextRecord, "\r\n"), $smallestIndex]);
                 }
             }
 
@@ -2393,10 +2405,180 @@ final class Compiler
                 fclose($handle);
             }
 
+            foreach ($intermediatePaths as $intermediatePath) {
+                if (is_file($intermediatePath)) {
+                    @unlink($intermediatePath);
+                }
+            }
+
             fclose($outputHandle);
         }
 
         return $domainCount;
+    }
+
+    /**
+     * Compiler - Create Chunk Merge Heap.
+     *
+     * Orders buffered chunk records in strict bytewise string order so multi-way
+     * merges stay O(N log K) while matching PHP's SORT_STRING chunk sort.
+     *
+     * @return SplMinHeap
+     *
+     * @since 1.4.7
+     * @private
+     */
+    private function createChunkMergeHeap(): SplMinHeap
+    {
+        return new class extends SplMinHeap {
+            protected function compare(mixed $value1, mixed $value2): int
+            {
+                $order = strcmp((string) $value2[0], (string) $value1[0]);
+
+                if ($order !== 0) {
+                    return $order;
+                }
+
+                return (int) $value2[1] <=> (int) $value1[1];
+            }
+        };
+    }
+
+    /**
+     * Compiler - Reduce Chunks.
+     *
+     * Merges batches of sorted chunk files whenever the chunk count exceeds the
+     * open-handle fan-in limit, returning at most MERGE_FAN_IN sorted chunk paths.
+     *
+     * @param list<string> $chunkPaths        - Sorted input chunk paths.
+     * @param string       $temporaryDirectory - Directory for intermediate chunks.
+     * @param string       $prefix            - Filename prefix for intermediate chunks.
+     * @param list<string> $intermediatePaths - Created intermediate paths for cleanup.
+     *
+     * @return list<string>
+     *
+     * @since 1.4.7
+     * @private
+     */
+    private function reduceChunks(
+        array $chunkPaths,
+        string $temporaryDirectory,
+        string $prefix,
+        array &$intermediatePaths,
+    ): array {
+        $currentPaths = array_values($chunkPaths);
+        $pass = 0;
+
+        while (count($currentPaths) > self::MERGE_FAN_IN) {
+            $nextPaths = [];
+            $batches = array_chunk($currentPaths, self::MERGE_FAN_IN);
+
+            foreach ($batches as $batchIndex => $batchPaths) {
+                if (count($batchPaths) === 1) {
+                    $nextPaths[] = $batchPaths[0];
+
+                    continue;
+                }
+
+                $mergedPath = sprintf(
+                    '%s/.%s-merge-%d-%d-%s.tsv',
+                    $temporaryDirectory,
+                    $prefix,
+                    $pass,
+                    $batchIndex,
+                    bin2hex(random_bytes(8)),
+                );
+                $intermediatePaths[] = $mergedPath;
+                $this->mergeRawChunkBatch($batchPaths, $mergedPath);
+                $nextPaths[] = $mergedPath;
+            }
+
+            $currentPaths = $nextPaths;
+            $pass++;
+        }
+
+        return $currentPaths;
+    }
+
+    /**
+     * Compiler - Merge Raw Chunk Batch.
+     *
+     * Merges one bounded batch of sorted chunk files into a single sorted chunk
+     * file while deduplicating identical consecutive lines.
+     *
+     * @param list<string> $batchPaths - Sorted input chunk paths.
+     * @param string       $outputPath - Destination sorted chunk path.
+     *
+     * @return void
+     *
+     * @since 1.4.7
+     * @private
+     */
+    private function mergeRawChunkBatch(array $batchPaths, string $outputPath): void
+    {
+        $previousMask = umask(0177);
+
+        try {
+            $outputHandle = fopen($outputPath, 'x+b');
+        } finally {
+            umask($previousMask);
+        }
+
+        if ($outputHandle === false) {
+            throw new RuntimeException('Unable to create an intermediate compiler chunk.');
+        }
+
+        $handles = [];
+        $heap = $this->createChunkMergeHeap();
+        $lastWritten = null;
+
+        try {
+            foreach ($batchPaths as $index => $chunkPath) {
+                $handle = fopen($chunkPath, 'rb');
+
+                if ($handle === false) {
+                    throw new RuntimeException('Unable to read a compiler chunk.');
+                }
+
+                $handles[$index] = $handle;
+                $record = fgets($handle);
+
+                if ($record !== false) {
+                    $heap->insert([rtrim($record, "\r\n"), $index]);
+                }
+            }
+
+            while (!$heap->isEmpty()) {
+                /** @var array{0: string, 1: int} $entry */
+                $entry = $heap->extract();
+                $record = $entry[0];
+                $index = $entry[1];
+
+                if ($record !== $lastWritten) {
+                    if (fwrite($outputHandle, $record . "\n") === false) {
+                        throw new RuntimeException('Unable to write an intermediate compiler chunk.');
+                    }
+
+                    $lastWritten = $record;
+                }
+
+                $nextRecord = fgets($handles[$index]);
+
+                if ($nextRecord !== false) {
+                    $heap->insert([rtrim($nextRecord, "\r\n"), $index]);
+                }
+            }
+
+            if (fflush($outputHandle) === false) {
+                throw new RuntimeException('Unable to flush an intermediate compiler chunk.');
+            }
+        } finally {
+            foreach ($handles as $handle) {
+                fclose($handle);
+            }
+
+            fclose($outputHandle);
+        }
     }
 
     /**

@@ -1,5 +1,9 @@
 {
   "layout.description": {
     "message": "Versões e marcos"
+  },
+  "layout.heading": {
+    "message": "Blog do projeto",
+    "description": "The blog list page heading"
   }
 }

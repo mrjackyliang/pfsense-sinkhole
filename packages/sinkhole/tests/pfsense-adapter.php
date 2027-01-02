@@ -4701,4 +4701,67 @@ sinkholeTestRun([
             sinkholeTestRemoveTemporaryDirectory($directory);
         }
     },
+    'restoreRuntimeClientMap stages writes in storage directory without chmodding existing client directory' => static function (): void {
+        $directory = sinkholeTestTemporaryDirectory();
+
+        try {
+            $restoreMethod = new ReflectionMethod(PfSenseAdapter::class, 'restoreRuntimeClientMap');
+
+            $modePaths = sinkholeAdapterTestPaths($directory . '/existing-mode');
+            mkdir($modePaths->mirrorClientDirectory, 0755, true);
+            file_put_contents($modePaths->mirrorClientMapFile, "{\"schema_version\":2}\n");
+            mkdir($modePaths->runtimeClientDirectory, 0700, true);
+            $modeAdapter = new PfSenseAdapter($modePaths);
+
+            $modeThrew = false;
+
+            try {
+                $restoreMethod->invoke($modeAdapter);
+            } catch (RuntimeException) {
+                $modeThrew = true;
+            }
+
+            clearstatcache(true, $modePaths->runtimeClientDirectory);
+            sinkholeTestAssertSame(
+                true,
+                $modeThrew,
+                'restoreRuntimeClientMap must throw when existing client directory has wrong mode.',
+            );
+            sinkholeTestAssertSame(
+                0700,
+                fileperms($modePaths->runtimeClientDirectory) & 0777,
+                'restoreRuntimeClientMap must not chmod an existing client directory.',
+            );
+
+            $symlinkPaths = sinkholeAdapterTestPaths($directory . '/symlink-storage');
+            mkdir($symlinkPaths->mirrorClientDirectory, 0755, true);
+            file_put_contents($symlinkPaths->mirrorClientMapFile, "{\"schema_version\":2}\n");
+            mkdir($symlinkPaths->runtimeRootDirectory, 0755, true);
+            $outside = $directory . '/outside';
+            mkdir($outside, 0700, true);
+            symlink($outside, $symlinkPaths->runtimeStorageDirectory);
+            $symlinkAdapter = new PfSenseAdapter($symlinkPaths);
+
+            $symlinkThrew = false;
+
+            try {
+                $restoreMethod->invoke($symlinkAdapter);
+            } catch (RuntimeException) {
+                $symlinkThrew = true;
+            }
+
+            sinkholeTestAssertSame(
+                true,
+                $symlinkThrew,
+                'restoreRuntimeClientMap must throw when runtime storage directory is a symlink.',
+            );
+            sinkholeTestAssertSame(
+                false,
+                file_exists($symlinkPaths->runtimeClientMapFile),
+                'restoreRuntimeClientMap must not write clients.json without a valid storage directory.',
+            );
+        } finally {
+            sinkholeTestRemoveTemporaryDirectory($directory);
+        }
+    },
 ]);

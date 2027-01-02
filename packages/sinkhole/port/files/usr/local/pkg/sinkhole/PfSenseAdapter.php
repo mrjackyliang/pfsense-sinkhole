@@ -6578,14 +6578,27 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
             return;
         }
 
+        FileSystem::ensureOwnedDirectory(
+            $this->paths->runtimeStorageDirectory,
+            0755,
+            $this->paths->storageUser,
+            $this->paths->storageGroup,
+        );
         FileSystem::ensureReplaceableOwnedDirectory(
             $this->paths->runtimeClientDirectory,
             0755,
             $this->paths->storageUser,
             $this->paths->storageGroup,
         );
-        if (chmod($this->paths->runtimeClientDirectory, 0755) === false) {
-            throw new RuntimeException('Unable to restore the client map directory mode.');
+
+        $status = @lstat($this->paths->runtimeClientDirectory);
+
+        if (
+            !is_array($status)
+            || ($status['mode'] & 0170000) !== 0040000
+            || ($status['mode'] & 0777) !== 0755
+        ) {
+            throw new RuntimeException('Unable to verify the client map directory mode.');
         }
 
         if (
@@ -6602,7 +6615,12 @@ final class PfSenseAdapter implements PlatformAdapter, ClientSource
             throw new RuntimeException('Unable to restore the client map directory group.');
         }
 
-        AtomicFile::write($this->paths->runtimeClientMapFile, $contents, 0644);
+        AtomicFile::write(
+            $this->paths->runtimeClientMapFile,
+            $contents,
+            0644,
+            $this->paths->runtimeStorageDirectory,
+        );
 
         if (
             $this->paths->storageUser !== ''
